@@ -1,0 +1,548 @@
+package dev.echo.player.ui
+
+import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import coil3.compose.AsyncImage
+import dev.echo.player.playback.DownloadEntry
+import dev.echo.player.playback.Media
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+private val MediaItem.title get() = mediaMetadata.title?.toString().orEmpty()
+private val MediaItem.artist get() = mediaMetadata.artist?.toString().orEmpty()
+
+/**
+ * Position of the full-screen player: 0 open, 1 closed (as a fraction of the screen height).
+ * Driven by the finger while dragging, by a spring that inherits the finger's speed afterwards.
+ */
+@Stable
+class PlayerSheetState(private val scope: CoroutineScope) {
+    val offset = Animatable(1f)
+    var heightPx by mutableFloatStateOf(1f)
+
+    val isOpen: Boolean get() = offset.targetValue < 0.5f
+    val visible: Boolean get() = offset.value < 0.999f
+
+    fun open(velocity: Float = 0f) = scope.launch { offset.animateTo(0f, Motion.sheet(), velocity) }
+
+    fun close(velocity: Float = 0f) = scope.launch { offset.animateTo(1f, Motion.sheet(), velocity) }
+
+    fun dragBy(deltaPx: Float) = scope.launch {
+        offset.snapTo((offset.value + deltaPx / heightPx).coerceIn(0f, 1f))
+    }
+
+    /** Settles where the gesture was heading, not where the finger let go. */
+    fun settle(velocityPx: Float) {
+        val velocity = velocityPx / heightPx
+        val projected = offset.value + project(velocity)
+        if (projected > 0.5f) close(velocity) else open(velocity)
+    }
+
+    private fun project(velocity: Float, deceleration: Float = 0.998f) =
+        velocity / 1000f * deceleration / (1f - deceleration)
+}
+
+@Composable
+fun rememberPlayerSheetState(): PlayerSheetState {
+    val scope = rememberCoroutineScope()
+    return remember { PlayerSheetState(scope) }
+}
+
+@Composable
+fun PlayPauseGlyph(s: PlayerUiState, size: Int = 24, tint: Color = Ink.Text) {
+    val state = when {
+        s.isBuffering && !s.isPlaying -> 2
+        s.isPlaying -> 1
+        else -> 0
+    }
+    AnimatedContent(
+        targetState = state,
+        transitionSpec = {
+            (fadeIn(Motion.quick()) + scaleIn(Motion.lively(), initialScale = 0.6f)) togetherWith
+                (fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.6f))
+        },
+        label = "playPause",
+    ) { st ->
+        when (st) {
+            2 -> CircularProgressIndicator(Modifier.size((size * 0.8f).dp), strokeWidth = 2.dp, color = tint)
+            1 -> Icon(AppIcons.Pause, "Пауза", Modifier.size(size.dp), tint = tint)
+            else -> Icon(AppIcons.Play, "Играть", Modifier.size(size.dp), tint = tint)
+        }
+    }
+}
+
+/** Title and artist that roll to the next track instead of blinking. */
+@Composable
+private fun NowPlayingText(item: MediaItem, big: Boolean, modifier: Modifier = Modifier) {
+    AnimatedContent(
+        targetState = item.mediaId to (item.title to item.artist),
+        transitionSpec = {
+            (slideInVertically(Motion.smooth()) { it / 2 } + fadeIn(Motion.smooth())) togetherWith
+                (slideOutVertically(Motion.smooth()) { -it / 2 } + fadeOut(Motion.quick()))
+        },
+        label = "nowPlaying",
+        modifier = modifier,
+    ) { (_, text) ->
+        Column {
+            Text(
+                text.first,
+                style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
+                fontWeight = if (big) FontWeight.SemiBold else FontWeight.Medium,
+                color = Ink.Text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text.second,
+                style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                color = Ink.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Floating glass capsule. Tap or swipe up to open the full player. */
+@Composable
+fun MiniPlayer(s: PlayerUiState, vm: PlayerViewModel, sheet: PlayerSheetState, modifier: Modifier = Modifier) {
+    val item = s.current ?: return
+    val progress = if (s.durationMs > 0) (s.positionMs.toFloat() / s.durationMs).coerceIn(0f, 1f) else 0f
+    val shape = RoundedCornerShape(22.dp)
+
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .glass(shape)
+            .tappable(pressed = 0.98f) { sheet.open() }
+            .draggable(
+                orientation = Orientation.Vertical,
+                state = rememberDraggableState { delta -> sheet.dragBy(delta) },
+                onDragStopped = { velocity -> sheet.settle(velocity) },
+            ),
+    ) {
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(start = 10.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Artwork(item.mediaMetadata.artworkUri, 44.dp, corner = 10.dp)
+            NowPlayingText(item, big = false, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .tappable(pressed = 0.85f, onClick = vm::togglePlay),
+                contentAlignment = Alignment.Center,
+            ) { PlayPauseGlyph(s, 26) }
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .tappable(pressed = 0.85f, onClick = vm::next),
+                contentAlignment = Alignment.Center,
+            ) { Icon(AppIcons.Next, "Следующий", Modifier.size(26.dp), tint = Ink.Text) }
+        }
+        // Progress as a hairline along the bottom edge of the glass.
+        Canvas(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp)
+                .height(2.dp),
+        ) {
+            drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = CornerRadius(1f))
+            drawRoundRect(
+                Color.White.copy(alpha = 0.75f),
+                size = Size(size.width * progress, size.height),
+                cornerRadius = CornerRadius(1f),
+            )
+        }
+    }
+}
+
+/** Apple-style scrubber: no thumb, the bar thickens under the finger and moves relative to it. */
+@Composable
+private fun Scrubber(
+    progress: Float,
+    onPreview: (Float?) -> Unit,
+    onSeek: (Float) -> Unit,
+) {
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val current by rememberUpdatedState(progress)
+    val thickness by animateDpAsState(if (drag != null) 10.dp else 5.dp, Motion.quick(), label = "scrub")
+    val shown = drag ?: progress
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { drag = current; onPreview(current) },
+                    onDragEnd = { drag?.let(onSeek); drag = null; onPreview(null) },
+                    onDragCancel = { drag = null; onPreview(null) },
+                ) { change, dx ->
+                    change.consume()
+                    drag = ((drag ?: current) + dx / size.width).coerceIn(0f, 1f)
+                    onPreview(drag)
+                }
+            }
+            .pointerInput(Unit) { detectTapGestures { onSeek((it.x / size.width).coerceIn(0f, 1f)) } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(thickness)) {
+            val r = CornerRadius(size.height / 2)
+            drawRoundRect(Color.White.copy(alpha = 0.16f), cornerRadius = r)
+            drawRoundRect(
+                Color.White.copy(alpha = if (drag != null) 1f else 0.8f),
+                topLeft = Offset.Zero,
+                size = Size(size.width * shown, size.height),
+                cornerRadius = r,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoundControl(
+    onClick: () -> Unit,
+    size: Int = 56,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        Modifier
+            .size(size.dp)
+            .tappable(pressed = 0.82f, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FullPlayer(
+    s: PlayerUiState,
+    vm: PlayerViewModel,
+    sheet: PlayerSheetState,
+    favorite: Boolean,
+    download: DownloadEntry?,
+    actions: TrackActions,
+) {
+    val item = s.current ?: return
+    var showQueue by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<Float?>(null) }
+
+    // Like Apple Music: the cover steps back while paused and springs forward on play.
+    val artScale by animateFloatAsState(if (s.isPlaying || s.isBuffering) 1f else 0.84f, Motion.lively(), label = "art")
+    var likePulse by remember { mutableStateOf(false) }
+    val heartScale by animateFloatAsState(
+        if (likePulse) 1.25f else 1f,
+        Motion.lively(),
+        finishedListener = { likePulse = false },
+        label = "heart",
+    )
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = sheet.offset.value * sheet.heightPx }
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .background(Ink.Black)
+            .draggable(
+                orientation = Orientation.Vertical,
+                state = rememberDraggableState { delta -> sheet.dragBy(delta) },
+                onDragStopped = { velocity -> sheet.settle(velocity) },
+            ),
+    ) {
+        // Ambient light: the cover itself, blurred far out, in grey.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AsyncImage(
+                model = item.mediaMetadata.artworkUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                colorFilter = Grayscale,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = 0.45f; scaleX = 1.3f; scaleY = 1.3f }
+                    .blur(90.dp),
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.85f)))),
+        )
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier
+                    .padding(top = 8.dp, bottom = 4.dp)
+                    .size(width = 40.dp, height = 5.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.3f))
+                    .tappable { sheet.close() },
+            )
+
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                AsyncImage(
+                    model = item.mediaMetadata.artworkUri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    colorFilter = Grayscale,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { scaleX = artScale; scaleY = artScale }
+                        .shadow(32.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Ink.SurfaceHigh),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                NowPlayingText(item, big = true, modifier = Modifier.weight(1f))
+                RoundControl(size = 44, onClick = {
+                    if (!favorite) likePulse = true
+                    actions.toggleFavorite(Media.track(item))
+                }) {
+                    Icon(
+                        if (favorite) AppIcons.Heart else AppIcons.HeartOutline,
+                        if (favorite) "Убрать из избранного" else "В избранное",
+                        Modifier
+                            .size(26.dp)
+                            .graphicsLayer { scaleX = heartScale; scaleY = heartScale },
+                        tint = if (favorite) Ink.Text else Ink.TextSecondary,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            val duration = s.durationMs.coerceAtLeast(1)
+            Scrubber(
+                progress = (s.positionMs.toFloat() / duration).coerceIn(0f, 1f),
+                onPreview = { preview = it },
+                onSeek = { vm.seekTo((it * duration).toLong()) },
+            )
+            Row(Modifier.fillMaxWidth()) {
+                val shown = preview?.let { (it * duration).toLong() } ?: s.positionMs
+                Text(formatTime(shown), style = MaterialTheme.typography.labelSmall.merge(Figures), color = Ink.TextSecondary)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "−" + formatTime((s.durationMs - shown).coerceAtLeast(0)),
+                    style = MaterialTheme.typography.labelSmall.merge(Figures),
+                    color = Ink.TextSecondary,
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RoundControl(onClick = vm::previous, size = 64) {
+                    Icon(AppIcons.Previous, "Предыдущий", Modifier.size(40.dp), tint = Ink.Text)
+                }
+                RoundControl(onClick = vm::togglePlay, size = 84) { PlayPauseGlyph(s, 56) }
+                RoundControl(onClick = vm::next, size = 64) {
+                    Icon(AppIcons.Next, "Следующий", Modifier.size(40.dp), tint = Ink.Text)
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RoundControl(onClick = vm::toggleShuffle, size = 44) {
+                    Icon(AppIcons.Shuffle, "Перемешать", Modifier.size(22.dp), tint = if (s.shuffle) Ink.Text else Ink.TextMuted)
+                }
+                RoundControl(onClick = vm::cycleRepeat, size = 44) {
+                    Icon(
+                        if (s.repeatMode == Player.REPEAT_MODE_ONE) AppIcons.RepeatOne else AppIcons.Repeat,
+                        "Повтор",
+                        Modifier.size(22.dp),
+                        tint = if (s.repeatMode == Player.REPEAT_MODE_OFF) Ink.TextMuted else Ink.Text,
+                    )
+                }
+                RoundControl(onClick = { actions.addToPlaylist(Media.track(item)) }, size = 44) {
+                    Icon(AppIcons.PlaylistAdd, "В плейлист", Modifier.size(22.dp), tint = Ink.TextSecondary)
+                }
+                RoundControl(size = 44, onClick = {
+                    val track = Media.track(item)
+                    when {
+                        download == null || download.failed -> actions.download(track)
+                        download.completed -> actions.removeDownload(track)
+                    }
+                }) {
+                    if (download == null || download.failed) {
+                        Icon(AppIcons.Download, "Скачать", Modifier.size(22.dp), tint = Ink.TextSecondary)
+                    } else {
+                        DownloadBadge(download, 22.dp)
+                    }
+                }
+                RoundControl(onClick = { showQueue = true }, size = 44) {
+                    Icon(AppIcons.Queue, "Очередь", Modifier.size(22.dp), tint = Ink.TextSecondary)
+                }
+            }
+
+            Box(Modifier.height(32.dp), contentAlignment = Alignment.Center) {
+                s.error?.let {
+                    Text(it, color = Ink.Error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+
+    if (showQueue) {
+        ModalBottomSheet(
+            onDismissRequest = { showQueue = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Ink.Surface,
+            scrimColor = Color.Black.copy(alpha = 0.5f),
+        ) {
+            QueueList(s, vm)
+        }
+    }
+}
+
+@Composable
+private fun QueueList(s: PlayerUiState, vm: PlayerViewModel) {
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (s.index - 2).coerceAtLeast(0))
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = ScreenPadding, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Очередь", style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+                Text(
+                    if (s.waveActive) "Моя волна · подбирается на ходу" else tracksCount(s.queue.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Ink.TextMuted,
+                )
+            }
+            Text(
+                "Очистить",
+                style = MaterialTheme.typography.titleSmall,
+                color = Ink.TextSecondary,
+                modifier = Modifier
+                    .tappable(onClick = vm::clearQueue)
+                    .padding(8.dp),
+            )
+        }
+        LazyColumn(state = list, modifier = Modifier.fillMaxWidth()) {
+            itemsIndexed(s.queue, key = { i, item -> "$i:${item.mediaId}" }) { i, item ->
+                val current = i == s.index
+                Row(
+                    Modifier
+                        .animateItem()
+                        .fillMaxWidth()
+                        .tappable(pressed = 0.98f) { vm.skipTo(i) }
+                        .padding(start = ScreenPadding, top = 6.dp, bottom = 6.dp, end = 4.dp)
+                        .graphicsLayer { alpha = if (i < s.index) 0.45f else 1f },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Artwork(item.mediaMetadata.artworkUri, 40.dp, corner = 6.dp)
+                        if (current) {
+                            Box(
+                                Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f)),
+                                contentAlignment = Alignment.Center,
+                            ) { LevelMeter(s.isPlaying) }
+                        }
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Ink.Text, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal)
+                        Text(item.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
+                    }
+                    if (!current) {
+                        Box(Modifier.size(44.dp).tappable(pressed = 0.85f) { vm.remove(i) }, contentAlignment = Alignment.Center) {
+                            Icon(AppIcons.Close, "Убрать из очереди", Modifier.size(18.dp), tint = Ink.TextMuted)
+                        }
+                    } else {
+                        Spacer(Modifier.width(44.dp))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}

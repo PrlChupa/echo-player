@@ -64,11 +64,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
+import kotlin.math.asin
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -79,44 +83,71 @@ import dev.echo.player.data.PlayStat
 import dev.echo.player.data.Playlist
 import dev.echo.player.data.Track
 import dev.echo.player.playback.DownloadEntry
-import kotlin.math.PI
-import kotlin.math.sin
 
 // ---------------------------------------------------------------- Listen (home)
 
-/** Lines of light that only move while the wave is actually playing. */
+/**
+ * Echo's own mark set going: a dot in the middle sending arcs of sound out to both sides. Each
+ * arc grows, flattens as it travels and fades at the edge while the next one leaves the dot, so
+ * the picture loops without a seam. Slow at rest, quicker and brighter while the wave plays.
+ */
 @Composable
 private fun WaveLines(playing: Boolean, modifier: Modifier = Modifier) {
-    var phase by remember { mutableFloatStateOf(0f) }
-    val amplitude by animateFloatAsState(if (playing) 1f else 0.35f, Motion.smooth(), label = "amp")
-    LaunchedEffect(playing) {
-        if (!playing) return@LaunchedEffect
+    // Position in the loop, 0 until 1; one arc leaves the dot every 1/ARCS of it.
+    var cycle by remember { mutableFloatStateOf(0f) }
+    val energy by animateFloatAsState(if (playing) 1f else 0f, Motion.smooth(), label = "energy")
+    val currentEnergy by rememberUpdatedState(energy)
+    LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
             withFrameNanos { now ->
-                if (last != 0L) phase += (now - last) / 1_000_000_000f * 1.6f
+                if (last != 0L) {
+                    val perSecond = IDLE_LOOPS + (PLAYING_LOOPS - IDLE_LOOPS) * currentEnergy
+                    cycle = (cycle + (now - last) / 1_000_000_000f * perSecond) % 1f
+                }
                 last = now
             }
+            // About 30 frames a second: arcs this slow look the same at 60 or 120 Hz,
+            // and the phone isn't asked to redraw in between (saves battery).
+            delay(FRAME_GAP_MS)
         }
     }
     Canvas(modifier) {
-        val mid = size.height / 2
-        val alphas = listOf(1f, 0.5f, 0.28f, 0.16f, 0.08f)
-        alphas.forEachIndexed { i, alpha ->
-            val path = Path()
-            val steps = 96
-            for (s in 0..steps) {
-                val t = s / steps.toFloat()
-                val envelope = sin(PI * t).toFloat()
-                val y = mid + size.height * 0.34f * amplitude * envelope *
-                    sin(t * 2 * PI.toFloat() * (1.4f + i * 0.18f) + phase * (1f + i * 0.22f) + i * 0.7f)
-                val x = t * size.width
-                if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(path, Color.White.copy(alpha = alpha), style = Stroke(width = if (i == 0) 2.5f.dp.toPx() else 1.5f.dp.toPx(), cap = StrokeCap.Round))
+        val center = Offset(size.width / 2, size.height / 2)
+        val reach = size.width / 2
+        // Arcs never grow taller than this, so far out they flatten into gentle curves.
+        val maxHalfHeight = size.height * 0.42f
+        val dot = 6.dp.toPx()
+        val thick = 3.dp.toPx()
+        val thin = 1.dp.toPx()
+        val brightness = 0.75f + 0.25f * energy
+        for (k in 0 until ARCS) {
+            val p = (cycle + k / ARCS.toFloat()) % 1f // 0 at the dot, 1 at the edge
+            val r = dot * 2.2f + (reach - dot * 2.2f) * p
+            // Eases in as it leaves the dot, fades out towards the edge.
+            val alpha = brightness * (p / 0.08f).coerceAtMost(1f) * (1f - p) * (1f - p)
+            if (alpha <= 0.01f) continue
+            val half = Math.toDegrees(asin((maxHalfHeight / r).coerceAtMost(1f)).toDouble()).toFloat()
+                .coerceAtMost(MAX_HALF_SWEEP)
+            val stroke = Stroke(width = thick + (thin - thick) * p, cap = StrokeCap.Round)
+            val topLeft = Offset(center.x - r, center.y - r)
+            val arcSize = Size(r * 2, r * 2)
+            val color = Color.White.copy(alpha = alpha)
+            drawArc(color, -half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+            drawArc(color, 180f - half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
         }
+        // The dot swells a little each time an arc leaves it.
+        val sinceEmit = (cycle * ARCS) % 1f
+        val pulse = 1f + (0.12f + 0.12f * energy) * (1f - sinceEmit).let { it * it * it }
+        drawCircle(Color.White, radius = dot * pulse, center = center)
     }
 }
+
+private const val ARCS = 7
+private const val MAX_HALF_SWEEP = 52f
+private const val IDLE_LOOPS = 0.07f // a full loop in ~14 s at rest
+private const val PLAYING_LOOPS = 0.14f
+private const val FRAME_GAP_MS = 25L // plus the wait for the next screen refresh, ~1/30 s
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -154,7 +185,7 @@ fun ListenScreen(
                 playing = wavePlaying,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(148.dp)
+                    .height(168.dp)
                     .padding(horizontal = 4.dp),
             )
             Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {

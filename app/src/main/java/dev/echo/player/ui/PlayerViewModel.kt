@@ -202,6 +202,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        dev.echo.player.Journal.log("экран: модель плеера закрыта, отключаюсь от сервиса")
         controller?.run {
             removeListener(listener)
             release()

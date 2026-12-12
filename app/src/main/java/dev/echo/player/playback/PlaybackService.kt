@@ -16,6 +16,7 @@ import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.echo.player.EchoApp
+import dev.echo.player.Journal
 import dev.echo.player.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,8 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        Journal.log("сервис: создан")
+        player.addListener(JournalListener)
         player.addListener(RecoveryListener(player))
         player.addListener(TasteListener(app))
         player.addListener(WaveExtender(app, player))
@@ -74,14 +77,21 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        Journal.log("сервис: уведомление, нужен передний план=$startInForegroundRequired")
+        super.onUpdateNotification(session, startInForegroundRequired)
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
+        Journal.log("сервис: задача убрана из недавних, играет=${player?.playWhenReady}")
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
             stopSelf()
         }
     }
 
     override fun onDestroy() {
+        Journal.log("сервис: уничтожен")
         // Listens recorded in the last moments are still waiting for the debounced save.
         (application as EchoApp).library.flush()
         scope.cancel()
@@ -91,6 +101,36 @@ class PlaybackService : MediaSessionService() {
         }
         session = null
         super.onDestroy()
+    }
+
+    /** Why playback started or stopped, for the journal. */
+    private object JournalListener : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            val why = when (reason) {
+                Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "команда"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "звук забрало другое приложение"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "отключили наушники"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "трек кончился"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "удалённо"
+                else -> "код $reason"
+            }
+            Journal.log("плеер: ${if (playWhenReady) "играть" else "пауза"} ($why)")
+        }
+
+        override fun onPlaybackStateChanged(state: Int) {
+            val name = when (state) {
+                Player.STATE_IDLE -> "остановлен"
+                Player.STATE_BUFFERING -> "загрузка"
+                Player.STATE_READY -> "готов"
+                Player.STATE_ENDED -> "очередь кончилась"
+                else -> "$state"
+            }
+            Journal.log("плеер: $name")
+        }
+
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            Journal.log("плеер: ошибка ${error.errorCodeName}: ${error.message}")
+        }
     }
 
     private object SessionCallback : MediaSession.Callback {

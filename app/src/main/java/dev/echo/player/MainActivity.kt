@@ -105,15 +105,32 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        Journal.log("экран: открыт${if (savedInstanceState != null) " (восстановлен)" else ""}")
+        // The last word on "Back": when nothing inside Echo wants it (we're on "Слушать" with the
+        // player closed), Echo goes to the background instead of closing its screen, so the
+        // player stays connected and the music keeps playing. Handlers added later in Compose
+        // (player, playlist, tabs) come first.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                Journal.log("назад: Echo уходит в фон")
+                moveTaskToBack(true)
+            }
+        })
         setContent {
             EchoTheme { AppRoot() }
         }
+    }
+
+    override fun onDestroy() {
+        Journal.log("экран: закрыт${if (isFinishing) " (завершён)" else " (пересоздаётся)"}")
+        super.onDestroy()
     }
 
     /** The phone may kill the app any time after it leaves the screen: save now, not in 0.5 s. */
     @androidx.annotation.OptIn(UnstableApi::class)
     override fun onStop() {
         super.onStop()
+        Journal.log("экран: скрыт")
         // Off the main thread: leaving the app must stay instant.
         val library = (application as EchoApp).library
         Thread { library.flush() }.start()
@@ -187,15 +204,20 @@ private fun AppRoot(
     RequestNotificationPermission()
     val context = androidx.compose.ui.platform.LocalContext.current
     var exitReport by remember { mutableStateOf(ExitReport.consume(context)) }
+    var journal by remember { mutableStateOf<String?>(null) }
     AskToRunUnrestricted(playing = ps.isPlaying)
     LaunchedEffect(ps.current == null) { if (ps.current == null) sheet.close() }
     // "Back" steps out one level at a time, like other music apps: the player closes first,
     // then any other tab returns to "Слушать", and only from there Echo goes to the background
     // (moved back, not closed, so the music and the screen state stay as they were).
-    val activity = androidx.activity.compose.LocalActivity.current
-    BackHandler(enabled = !sheet.isOpen && tab == Tab.Listen.ordinal) { activity?.moveTaskToBack(true) }
-    BackHandler(enabled = !sheet.isOpen && tab != Tab.Listen.ordinal) { tab = Tab.Listen.ordinal }
-    BackHandler(enabled = sheet.isOpen) { sheet.close() }
+    BackHandler(enabled = !sheet.isOpen && tab != Tab.Listen.ordinal) {
+        Journal.log("назад: вкладка ${Tab.entries[tab].label} → Слушать")
+        tab = Tab.Listen.ordinal
+    }
+    BackHandler(enabled = sheet.isOpen) {
+        Journal.log("назад: сворачиваю плеер")
+        sheet.close()
+    }
 
     val density = LocalDensity.current
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -248,6 +270,7 @@ private fun AppRoot(
                                 onStartWave = { player.startWave(onEmpty = say) },
                                 onTogglePlay = player::togglePlay,
                                 onPlay = { tracks, i -> player.playAll(tracks, i) },
+                                onOpenJournal = { journal = Journal.read().lines().takeLast(150).joinToString("\n") },
                             )
                             Tab.Search -> SearchScreen(
                                 vm = search,
@@ -395,6 +418,38 @@ private fun AppRoot(
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { exitReport = null }) {
                     Text("Закрыть", color = Ink.TextSecondary)
+                }
+            },
+        )
+    }
+
+    journal?.let { text ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { journal = null },
+            containerColor = Ink.SurfaceHigh,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Журнал", color = Ink.Text, style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    text.ifBlank { "Пока пусто" },
+                    color = Ink.TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .height(360.dp)
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState(Int.MAX_VALUE)),
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Echo", text))
+                    journal = null
+                    say("Скопировано")
+                }) { Text("Скопировать", color = Ink.Text, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { Journal.clear(); journal = null; say("Журнал очищен") }) {
+                    Text("Очистить", color = Ink.TextSecondary)
                 }
             },
         )

@@ -158,6 +158,7 @@ fun ListenScreen(
     onStartWave: () -> Unit,
     onTogglePlay: () -> Unit,
     onPlay: (List<Track>, Int) -> Unit,
+    onOpenJournal: () -> Unit,
 ) {
     val topArtists = remember(favorites, stats) { topArtists(favorites, stats) }
     val recent = remember(stats) {
@@ -263,6 +264,20 @@ fun ListenScreen(
                 }
             }
         }
+        // Quiet footer: which version this is, and the diary for reporting a problem.
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val version = remember {
+            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
+        }
+        Text(
+            "Echo ${version.orEmpty()}  ·  Журнал",
+            style = MaterialTheme.typography.bodySmall,
+            color = Ink.TextMuted,
+            modifier = Modifier
+                .padding(start = ScreenPadding, top = 32.dp)
+                .tappable(onClick = onOpenJournal)
+                .padding(vertical = 8.dp),
+        )
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -386,7 +401,10 @@ fun CollectionScreen(
     ) { id ->
         val playlist = playlists.firstOrNull { it.id == id }
         if (playlist != null) {
-            androidx.activity.compose.BackHandler { openId = null }
+            androidx.activity.compose.BackHandler {
+                dev.echo.player.Journal.log("назад: закрываю плейлист")
+                openId = null
+            }
             PlaylistScreen(
                 playlist = playlist,
                 player = player,

@@ -61,7 +61,15 @@ object YouTube {
         val songs = runCatching { searchWith(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
             .getOrNull()
         if (songs != null && songs.tracks.isNotEmpty()) return songs
-        return searchWith(query, YoutubeSearchQueryHandlerFactory.VIDEOS)
+        return try {
+            searchWith(query, YoutubeSearchQueryHandlerFactory.VIDEOS)
+        } catch (e: SearchExtractor.NothingFoundException) {
+            // For some queries YouTube shows signed-out users only "Confirm your age: these
+            // results may be inappropriate" instead of results, and NewPipe reports that as
+            // nothing found. The same query with "music" added is not gated.
+            if (query.contains(" music", ignoreCase = true)) throw e
+            searchWith("$query music", YoutubeSearchQueryHandlerFactory.VIDEOS)
+        }
     }
 
     private fun searchWith(query: String, filter: String): SearchPage {
@@ -72,7 +80,12 @@ object YouTube {
     }
 
     fun more(previous: SearchPage): SearchPage {
-        val page = previous.extractor.getPage(previous.next)
+        val page = try {
+            previous.extractor.getPage(previous.next)
+        } catch (_: SearchExtractor.NothingFoundException) {
+            // The same banner on a later page: treat it as the end of the results.
+            return SearchPage(emptyList(), previous.extractor, null)
+        }
         return SearchPage(page.items.mapNotNull(::toTrack), previous.extractor, page.nextPage)
     }
 

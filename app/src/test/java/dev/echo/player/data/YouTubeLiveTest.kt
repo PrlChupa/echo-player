@@ -30,6 +30,17 @@ class YouTubeLiveTest {
         assertEquals("Get Lucky (feat. Pharrell)", YouTube.cleanTitle("Get Lucky (feat. Pharrell) [Official Audio]"))
     }
 
+    /** YouTube puts a "may be inappropriate" warning over some searches; the results are still there. */
+    @Test
+    fun searchesPastYouTubesContentWarning() {
+        val page = YouTube.search("SUA CAVALONA")
+        println("found ${page.tracks.size}")
+        page.tracks.take(5).forEach { println("  $it") }
+        assertTrue(page.tracks.isNotEmpty())
+        // And what it finds plays.
+        assertTrue(YouTube.audioUrl(page.tracks.first().id).startsWith("http"))
+    }
+
     @Test
     fun searchesResolvesAndDownloadsAudio() {
         val page = YouTube.search("Кино Группа крови")

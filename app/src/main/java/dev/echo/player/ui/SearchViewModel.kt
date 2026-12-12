@@ -115,6 +115,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun describe(e: Exception): String = when (e) {
         is ReCaptchaException -> "YouTube временно ограничил запросы. Попробуй позже"
+        is org.schabi.newpipe.extractor.search.SearchExtractor.NothingFoundException -> "Ничего не нашлось"
         is IOException -> "Нет соединения с YouTube"
         else -> "Ошибка поиска: ${e.message ?: e.javaClass.simpleName}"
     }

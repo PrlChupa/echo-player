@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -113,7 +114,9 @@ class MainActivity : ComponentActivity() {
     @androidx.annotation.OptIn(UnstableApi::class)
     override fun onStop() {
         super.onStop()
-        (application as EchoApp).library.flush()
+        // Off the main thread: leaving the app must stay instant.
+        val library = (application as EchoApp).library
+        Thread { library.flush() }.start()
     }
 }
 
@@ -182,6 +185,8 @@ private fun AppRoot(
     }
 
     RequestNotificationPermission()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var exitReport by remember { mutableStateOf(ExitReport.consume(context)) }
     AskToRunUnrestricted(playing = ps.isPlaying)
     LaunchedEffect(ps.current == null) { if (ps.current == null) sheet.close() }
     // "Back" steps out one level at a time, like other music apps: the player closes first,
@@ -361,6 +366,38 @@ private fun AppRoot(
             onDismiss = { naming = null },
         )
         null -> Unit
+    }
+
+    exitReport?.let { report ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { exitReport = null },
+            containerColor = Ink.SurfaceHigh,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Echo закрылась в прошлый раз", color = Ink.Text, style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    report,
+                    color = Ink.TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .height(280.dp)
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Echo", report))
+                    exitReport = null
+                    say("Скопировано")
+                }) { Text("Скопировать", color = Ink.Text, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { exitReport = null }) {
+                    Text("Закрыть", color = Ink.TextSecondary)
+                }
+            },
+        )
     }
 
     deleting?.let { playlist ->

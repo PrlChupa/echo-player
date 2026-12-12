@@ -60,6 +60,7 @@ class EchoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ExitReport.install(this)
         YouTube.init(OkHttpDownloader(http))
     }
 }

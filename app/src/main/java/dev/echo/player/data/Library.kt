@@ -165,7 +165,7 @@ class Library(private val file: File) {
             pendingSave?.cancel()
             pendingSave = scope.launch {
                 delay(500)
-                write()
+                writeSafely()
             }
         }
     }
@@ -177,7 +177,16 @@ class Library(private val file: File) {
             pending.cancel()
             pendingSave = null
         }
-        write()
+        writeSafely()
+    }
+
+    /** A failed save must never take the app (and the music) down with it; the next one retries. */
+    private fun writeSafely() {
+        try {
+            write()
+        } catch (e: Exception) {
+            System.err.println("Library: save failed: $e")
+        }
     }
 
     @Synchronized

@@ -79,6 +79,17 @@ fun Artwork(url: Any?, size: Dp, modifier: Modifier = Modifier, corner: Dp = 8.d
 /** The signature: three bars that move only while sound is actually playing. */
 @Composable
 fun LevelMeter(playing: Boolean, modifier: Modifier = Modifier, color: Color = Ink.Text) {
+    // The endless animation exists only while playing. Left running on pause it would
+    // redraw every frame to draw bars that do not move, and that costs battery.
+    if (playing) {
+        MovingBars(color, modifier)
+    } else {
+        Bars(color, modifier) { Resting[it] }
+    }
+}
+
+@Composable
+private fun MovingBars(color: Color, modifier: Modifier) {
     val transition = rememberInfiniteTransition(label = "meter")
     val phases = listOf(520, 380, 450).mapIndexed { i, period ->
         transition.animateFloat(
@@ -88,11 +99,15 @@ fun LevelMeter(playing: Boolean, modifier: Modifier = Modifier, color: Color = I
             label = "bar$i",
         )
     }
+    Bars(color, modifier) { phases[it].value }
+}
+
+@Composable
+private fun Bars(color: Color, modifier: Modifier, level: (Int) -> Float) {
     Canvas(modifier.size(14.dp, 12.dp)) {
         val barWidth = size.width / 5
-        phases.forEachIndexed { i, phase ->
-            val level = if (playing) phase.value else 0.3f
-            val h = size.height * level
+        for (i in 0 until 3) {
+            val h = size.height * level(i)
             drawRoundRect(
                 color = color,
                 topLeft = Offset(i * barWidth * 2, size.height - h),
@@ -102,6 +117,9 @@ fun LevelMeter(playing: Boolean, modifier: Modifier = Modifier, color: Color = I
         }
     }
 }
+
+// At rest the bars keep a shape of their own, so they never read as "⋯".
+private val Resting = listOf(0.45f, 1f, 0.7f)
 
 @Composable
 fun DownloadBadge(entry: DownloadEntry?, size: Dp = 16.dp) {

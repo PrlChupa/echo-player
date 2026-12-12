@@ -82,6 +82,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        // Listens recorded in the last moments are still waiting for the debounced save.
+        (application as EchoApp).library.flush()
         scope.cancel()
         session?.run {
             player.release()

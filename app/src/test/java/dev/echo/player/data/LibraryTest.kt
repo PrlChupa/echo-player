@@ -31,6 +31,24 @@ class LibraryTest {
     }
 
     @Test
+    fun laterSavesReplaceTheFile() {
+        val file = File(File.createTempFile("library", "").apply { delete() }, "nested/library.json")
+        val library = Library(file)
+        library.toggleFavorite(track("a"))
+        Thread.sleep(1200)
+        library.toggleFavorite(track("b")) // second save: the file already exists
+        Thread.sleep(1200)
+        assertEquals(listOf("b", "a"), Library(file).favorites.value.map { it.id })
+    }
+
+    @Test
+    fun flushSavesImmediately() {
+        val file = tempFile()
+        Library(file).apply { toggleFavorite(track("a")) }.flush()
+        assertEquals(listOf("a"), Library(file).favorites.value.map { it.id })
+    }
+
+    @Test
     fun deletingAndEmptyNames() {
         val library = Library(tempFile())
         val first = library.createPlaylist("   ")

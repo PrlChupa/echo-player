@@ -108,6 +108,13 @@ class MainActivity : ComponentActivity() {
             EchoTheme { AppRoot() }
         }
     }
+
+    /** The phone may kill the app any time after it leaves the screen: save now, not in 0.5 s. */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    override fun onStop() {
+        super.onStop()
+        (application as EchoApp).library.flush()
+    }
 }
 
 private enum class Tab(val label: String, val icon: ImageVector) {

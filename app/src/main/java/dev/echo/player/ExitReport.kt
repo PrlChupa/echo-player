@@ -12,8 +12,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Why Echo stopped last time, told on the next launch: its own crash with the stack trace, or
- * the system's reason for ending the process (on Android 11+). Without a cable and adb that is
+ * Why Echo failed last time, told on the next launch: its own crash with the stack trace, or a
+ * crash or freeze the system recorded (Android 11+). Ordinary exits are not reported. Without a cable and adb that is
  * the only way to tell a bug in Echo from a phone that closes background apps.
  */
 object ExitReport {
@@ -60,7 +60,12 @@ object ExitReport {
             .getOrNull()?.firstOrNull() ?: return null
         prefs.edit().putLong(SEEN, exit.timestamp).apply()
         if (exit.timestamp <= seen || exit.timestamp <= installed + 5_000) return null
-        if (exit.reason == ApplicationExitInfo.REASON_EXIT_SELF) return null
+        // Only failures are news. Swiping Echo out of recents, the battery manager or "Stop" are
+        // the phone doing what it was asked; those go to the journal, not to a window.
+        if (exit.reason !in FAILURES) {
+            Journal.log("прошлый выход: ${reasonName(exit.reason)} (${exit.description.orEmpty()})")
+            return null
+        }
 
         val wasPlaying = exit.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
         return buildString {
@@ -77,6 +82,13 @@ object ExitReport {
             append("\nКод: ").append(exit.reason).append(" / ").append(exit.status)
         }
     }
+
+    private val FAILURES = setOf(
+        ApplicationExitInfo.REASON_CRASH,
+        ApplicationExitInfo.REASON_CRASH_NATIVE,
+        ApplicationExitInfo.REASON_ANR,
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
+    )
 
     private fun reasonName(reason: Int): String = when (reason) {
         ApplicationExitInfo.REASON_CRASH -> "сбой в приложении"

@@ -241,6 +241,10 @@ private fun Scrubber(
 ) {
     var drag by remember { mutableStateOf<Float?>(null) }
     val current by rememberUpdatedState(progress)
+    // The gesture handlers below live as long as the bar does; read the callbacks through
+    // state so a seek uses the length of the track playing now, not of the first one.
+    val preview by rememberUpdatedState(onPreview)
+    val seek by rememberUpdatedState(onSeek)
     val thickness by animateDpAsState(if (drag != null) 10.dp else 5.dp, Motion.quick(), label = "scrub")
     val shown = drag ?: progress
 
@@ -250,16 +254,16 @@ private fun Scrubber(
             .height(32.dp)
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
-                    onDragStart = { drag = current; onPreview(current) },
-                    onDragEnd = { drag?.let(onSeek); drag = null; onPreview(null) },
-                    onDragCancel = { drag = null; onPreview(null) },
+                    onDragStart = { drag = current; preview(current) },
+                    onDragEnd = { drag?.let(seek); drag = null; preview(null) },
+                    onDragCancel = { drag = null; preview(null) },
                 ) { change, dx ->
                     change.consume()
                     drag = ((drag ?: current) + dx / size.width).coerceIn(0f, 1f)
-                    onPreview(drag)
+                    preview(drag)
                 }
             }
-            .pointerInput(Unit) { detectTapGestures { onSeek((it.x / size.width).coerceIn(0f, 1f)) } },
+            .pointerInput(Unit) { detectTapGestures { seek((it.x / size.width).coerceIn(0f, 1f)) } },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxWidth().height(thickness)) {

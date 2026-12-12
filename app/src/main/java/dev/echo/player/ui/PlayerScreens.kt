@@ -2,6 +2,9 @@ package dev.echo.player.ui
 
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -50,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -306,6 +310,8 @@ fun FullPlayer(
     val item = s.current ?: return
     var showQueue by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Float?>(null) }
+    // Where playback was when the drag began, to show how far it moves.
+    var scrubFrom by remember { mutableLongStateOf(0L) }
 
     // Like Apple Music: the cover steps back while paused and springs forward on play.
     val artScale by animateFloatAsState(if (s.isPlaying || s.isBuffering) 1f else 0.84f, Motion.lively(), label = "art")
@@ -377,7 +383,14 @@ fun FullPlayer(
                         .graphicsLayer { scaleX = artScale; scaleY = artScale }
                         .shadow(32.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Ink.SurfaceHigh),
+                        .background(Ink.SurfaceHigh)
+                        .scrubFocus(scrubbing = preview != null, shape = RoundedCornerShape(16.dp)),
+                )
+                // While scrubbing the cover steps out of focus and the time takes its place.
+                ScrubReadout(
+                    targetMs = preview?.let { (it * s.durationMs.coerceAtLeast(1)).toLong() },
+                    fromMs = scrubFrom,
+                    lengthMs = s.durationMs,
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -403,7 +416,10 @@ fun FullPlayer(
             val duration = s.durationMs.coerceAtLeast(1)
             Scrubber(
                 progress = (s.positionMs.toFloat() / duration).coerceIn(0f, 1f),
-                onPreview = { preview = it },
+                onPreview = {
+                    if (preview == null && it != null) scrubFrom = s.positionMs
+                    preview = it
+                },
                 onSeek = { vm.seekTo((it * duration).toLong()) },
             )
             Row(Modifier.fillMaxWidth()) {
@@ -548,5 +564,59 @@ private fun QueueList(s: PlayerUiState, vm: PlayerViewModel) {
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Blurs and dims the cover while the scrubber is dragged; springs back when it's let go. */
+@Composable
+private fun Modifier.scrubFocus(scrubbing: Boolean, shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val radius by animateDpAsState(if (scrubbing) 28.dp else 0.dp, Motion.smooth(), label = "scrubBlur")
+    // Blur needs Android 12+; the dimming alone still pushes the cover back on older phones.
+    val dim by animateFloatAsState(if (scrubbing) 0.5f else 0f, Motion.smooth(), label = "scrubDim")
+    return this
+        .then(if (radius > 0.5.dp) Modifier.blur(radius, androidx.compose.ui.draw.BlurredEdgeTreatment(shape)) else Modifier)
+        .drawWithContent {
+            drawContent()
+            if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
+        }
+}
+
+/** The large time over the cover while scrubbing: where you'll land, and how far that is. */
+@Composable
+private fun ScrubReadout(targetMs: Long?, fromMs: Long, lengthMs: Long) {
+    // Kept while fading out, so the numbers don't blank before they're gone.
+    var last by remember { mutableLongStateOf(0L) }
+    var from by remember { mutableLongStateOf(0L) }
+    var length by remember { mutableLongStateOf(0L) }
+    if (targetMs != null) {
+        last = targetMs
+        from = fromMs
+        length = lengthMs
+    }
+    AnimatedVisibility(
+        visible = targetMs != null,
+        enter = fadeIn(Motion.quick()) + scaleIn(Motion.quick(), initialScale = 0.92f),
+        exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.96f),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                formatTime(last),
+                style = MaterialTheme.typography.displayLarge.merge(Figures).copy(
+                    fontSize = 84.sp,
+                    lineHeight = 84.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-2).sp,
+                ),
+                color = Ink.Text,
+            )
+            Spacer(Modifier.height(4.dp))
+            val delta = last - from
+            val sign = if (delta >= 0) "+" else "−"
+            Text(
+                "$sign${formatTime(kotlin.math.abs(delta))}  ·  из ${formatTime(length)}",
+                style = MaterialTheme.typography.titleMedium.merge(Figures),
+                color = Ink.TextSecondary,
+            )
+        }
     }
 }

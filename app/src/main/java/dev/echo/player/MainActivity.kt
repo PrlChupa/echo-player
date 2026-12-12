@@ -184,6 +184,12 @@ private fun AppRoot(
     RequestNotificationPermission()
     AskToRunUnrestricted(playing = ps.isPlaying)
     LaunchedEffect(ps.current == null) { if (ps.current == null) sheet.close() }
+    // "Back" steps out one level at a time, like other music apps: the player closes first,
+    // then any other tab returns to "Слушать", and only from there Echo goes to the background
+    // (moved back, not closed, so the music and the screen state stay as they were).
+    val activity = androidx.activity.compose.LocalActivity.current
+    BackHandler(enabled = !sheet.isOpen && tab == Tab.Listen.ordinal) { activity?.moveTaskToBack(true) }
+    BackHandler(enabled = !sheet.isOpen && tab != Tab.Listen.ordinal) { tab = Tab.Listen.ordinal }
     BackHandler(enabled = sheet.isOpen) { sheet.close() }
 
     val density = LocalDensity.current

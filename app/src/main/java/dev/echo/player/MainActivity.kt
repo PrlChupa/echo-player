@@ -231,7 +231,9 @@ private fun AppRoot(
                 .background(Ink.Black)
                 .onSizeChanged { sheet.heightPx = it.height.toFloat().coerceAtLeast(1f) },
         ) {
-            val openness = { 1f - sheet.offset.value }
+            // The sheet's spring overshoots a little past "closed" and "open"; everything drawn
+            // from it stays within 0..1 (a negative corner radius crashes Compose).
+            val openness = { (1f - sheet.offset.value).coerceIn(0f, 1f) }
 
             // Content. Steps back, like a card, while the player covers it.
             Box(

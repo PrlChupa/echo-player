@@ -326,7 +326,7 @@ fun FullPlayer(
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { translationY = sheet.offset.value * sheet.heightPx }
+            .graphicsLayer { translationY = sheet.offset.value.coerceIn(0f, 1f) * sheet.heightPx }
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(Ink.Black)
             .draggable(

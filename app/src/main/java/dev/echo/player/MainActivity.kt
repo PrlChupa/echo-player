@@ -81,6 +81,7 @@ import dev.echo.player.ui.ConfirmDialog
 import dev.echo.player.ui.EchoTheme
 import dev.echo.player.ui.FullPlayer
 import dev.echo.player.ui.Ink
+import dev.echo.player.ui.LaunchIntro
 import dev.echo.player.ui.ListenScreen
 import dev.echo.player.ui.LocalBottomInset
 import dev.echo.player.ui.LocalHaze
@@ -205,6 +206,7 @@ private fun AppRoot(
     val context = androidx.compose.ui.platform.LocalContext.current
     var exitReport by remember { mutableStateOf(ExitReport.consume(context)) }
     var journal by remember { mutableStateOf<String?>(null) }
+    var intro by rememberSaveable { mutableStateOf(true) }
     AskToRunUnrestricted(playing = ps.isPlaying)
     LaunchedEffect(ps.current == null) { if (ps.current == null) sheet.close() }
     // "Back" steps out one level at a time, like other music apps: the player closes first,
@@ -351,6 +353,9 @@ private fun AppRoot(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = if (sheet.isOpen) navBar + 120.dp else bottomInset + 4.dp),
             )
+
+            // Once per launch: the Echo mark pulses, then dissolves into the app.
+            if (intro) LaunchIntro(onDone = { intro = false })
         }
     }
 

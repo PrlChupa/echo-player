@@ -113,6 +113,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun playAll(tracks: List<Track>, startIndex: Int, shuffle: Boolean = false) {
         echo.wave.stop()
         startQueue(tracks, startIndex, shuffle)
+        // A list (favorites, a playlist, search results) goes round: after the last track comes
+        // the first. Only "off" is upgraded; a chosen "repeat one" stays.
+        withController { if (it.repeatMode == Player.REPEAT_MODE_OFF) it.repeatMode = Player.REPEAT_MODE_ALL }
     }
 
     private fun startQueue(tracks: List<Track>, startIndex: Int, shuffle: Boolean) = withController {

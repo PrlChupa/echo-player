@@ -339,7 +339,6 @@ fun ListenScreen(
     onStartWave: () -> Unit,
     onTogglePlay: () -> Unit,
     onPlay: (List<Track>, Int) -> Unit,
-    onReportProblem: () -> Unit,
     onOpenSettings: () -> Unit,
     showWaveHint: Boolean = true,
 ) {
@@ -429,20 +428,6 @@ fun ListenScreen(
             }
         }
 
-        // Quiet footer: which version this is, and the diary for reporting a problem.
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val version = remember {
-            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
-        }
-        Text(
-            "Echo ${version.orEmpty()}  ·  ${S.reportProblem}",
-            style = MaterialTheme.typography.bodySmall,
-            color = Ink.TextMuted,
-            modifier = Modifier
-                .padding(start = ScreenPadding, top = 32.dp)
-                .tappable(onClick = onReportProblem)
-                .padding(vertical = 8.dp),
-        )
         Spacer(Modifier.height(24.dp))
     }
 }

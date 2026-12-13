@@ -309,7 +309,6 @@ private fun AppRoot(
                                 onStartWave = { player.startWave(onEmpty = say) },
                                 onTogglePlay = player::togglePlay,
                                 onPlay = { tracks, i -> player.playAll(tracks, i) },
-                                onReportProblem = { reportCrash = null; page = Page.Report },
                                 onOpenSettings = { page = Page.Settings },
                                 showWaveHint = showWaveHint,
                             )
@@ -407,7 +406,7 @@ private fun AppRoot(
                 label = "page",
             ) { shown ->
                 when (shown) {
-                    Page.Settings -> SettingsScreen(onBack = { page = null }, onReport = { page = Page.Report })
+                    Page.Settings -> SettingsScreen(onBack = { page = null }, onReport = { reportCrash = null; page = Page.Report })
                     Page.Report -> ReportScreen(
                         // Opened from the crash window or the footer, it goes back to where it came from.
                         onBack = { page = if (reportCrash != null) null else Page.Settings },

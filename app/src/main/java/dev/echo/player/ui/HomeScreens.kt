@@ -92,8 +92,8 @@ import dev.echo.player.playback.DownloadEntry
  * the picture loops without a seam.
  *
  * When music starts the mark turns to dust: it breaks into hundreds of specks that blow away
- * across the card, left to right, and a wide equalizer rises in its place, bass in the middle and
- * treble at the edges, moving with the sound that is playing. On pause the bars sink and the dust
+ * across the card, left to right, and a wide equalizer rises from the bottom in its place, bass
+ * in the middle and treble at the edges, its bars growing up and sinking with the sound. On pause the bars sink and the dust
  * flies back together into the mark. Every step can be reversed halfway.
  */
 @Composable
@@ -294,7 +294,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEqualizer(rise:
     val span = size.width * 0.86f
     val step = span / count
     val barWidth = step * 0.56f
-    val tallest = size.height * 0.84f
+    // The bars stand on the bottom edge and grow up with the beat, like a level meter.
+    val base = size.height - 8.dp.toPx()
+    val tallest = base - 12.dp.toPx()
     val t = nowNanos / 1_000_000_000.0
     for (i in 0 until count) {
         // Mirrored: the bass in the middle, the treble at both edges.
@@ -310,7 +312,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEqualizer(rise:
         val x = center.x - span / 2 + step * i + (step - barWidth) / 2
         drawRoundRect(
             Color.White.copy(alpha = (0.45f + 0.55f * level) * grow),
-            topLeft = Offset(x, center.y - h / 2),
+            topLeft = Offset(x, base - h.coerceAtLeast(barWidth * grow)),
             size = Size(barWidth, h.coerceAtLeast(barWidth * grow)),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2),
         )

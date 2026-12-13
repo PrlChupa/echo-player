@@ -103,6 +103,15 @@ class Library(private val file: File) {
         save()
     }
 
+    /** Moves a favorite from one place in the list to another, as dragged in the list. */
+    fun moveFavorite(from: Int, to: Int) {
+        _favorites.update { list ->
+            if (from !in list.indices || to !in list.indices) return@update list
+            list.toMutableList().apply { add(to, removeAt(from)) }
+        }
+        save()
+    }
+
     fun isFavorite(id: String): Boolean = _favorites.value.any { it.id == id }
 
     fun toggleFavorite(track: Track) {

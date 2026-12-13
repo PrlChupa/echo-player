@@ -42,6 +42,17 @@ class LibraryTest {
     }
 
     @Test
+    fun favoritesKeepTheOrderTheyWereDraggedInto() {
+        val file = tempFile()
+        val library = Library(file)
+        listOf("a", "b", "c").forEach { library.toggleFavorite(track(it)) } // newest first: c, b, a
+        library.moveFavorite(from = 2, to = 0)
+        library.moveFavorite(from = 5, to = 0) // out of range: nothing happens
+        library.flush()
+        assertEquals(listOf("a", "c", "b"), Library(file).favorites.value.map { it.id })
+    }
+
+    @Test
     fun flushSavesImmediately() {
         val file = tempFile()
         Library(file).apply { toggleFavorite(track("a")) }.flush()

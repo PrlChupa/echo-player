@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,6 +69,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -89,67 +89,246 @@ import dev.echo.player.playback.DownloadEntry
 /**
  * Echo's own mark set going: a dot in the middle sending arcs of sound out to both sides. Each
  * arc grows, flattens as it travels and fades at the edge while the next one leaves the dot, so
- * the picture loops without a seam. Slow at rest, quicker and brighter while the wave plays.
+ * the picture loops without a seam.
+ *
+ * When music starts the mark turns to dust: it breaks into hundreds of specks that blow away
+ * across the card, left to right, and a wide equalizer rises in its place, bass in the middle and
+ * treble at the edges, moving with the sound that is playing. On pause the bars sink and the dust
+ * flies back together into the mark. Every step can be reversed halfway.
  */
 @Composable
-private fun WaveLines(playing: Boolean, modifier: Modifier = Modifier) {
+private fun WaveLines(sounding: Boolean, modifier: Modifier = Modifier) {
     // Position in the loop, 0 until 1; one arc leaves the dot every 1/ARCS of it.
     var cycle by remember { mutableFloatStateOf(0f) }
-    val energy by animateFloatAsState(if (playing) 1f else 0f, Motion.smooth(), label = "energy")
-    val currentEnergy by rememberUpdatedState(energy)
+    // Frame time, so the dust and the bars are redrawn while they move.
+    var now by remember { mutableLongStateOf(0L) }
+    // 0: the mark; 1: the equalizer. Linear here, the curves are drawn below.
+    val music by animateFloatAsState(
+        if (sounding) 1f else 0f,
+        androidx.compose.animation.core.tween(MORPH_MS, easing = androidx.compose.animation.core.LinearEasing),
+        label = "music",
+    )
+    val currentMusic by rememberUpdatedState(music)
+    // Smoothed levels: they jump up on a hit and are eased between the analyzer's reports.
+    val shown = remember { FloatArray(dev.echo.player.playback.LevelAnalyzer.BANDS) }
+    var heard by remember { mutableFloatStateOf(0f) } // 0 while nothing is heard, 1 with levels
+    // The specks of the mark, made from the mark as it stood when the music started.
+    // A plain holder, not state: it's filled while drawing and nothing waits on it.
+    val dust = remember { arrayOfNulls<Dust>(1) }
+
+    // The analyzer only works while someone looks at the bars.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        dev.echo.player.playback.Levels.watchers.incrementAndGet()
+        onDispose { dev.echo.player.playback.Levels.watchers.decrementAndGet() }
+    }
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
-            withFrameNanos { now ->
-                if (last != 0L) {
-                    val perSecond = IDLE_LOOPS + (PLAYING_LOOPS - IDLE_LOOPS) * currentEnergy
-                    cycle = (cycle + (now - last) / 1_000_000_000f * perSecond) % 1f
+            withFrameNanos { frame ->
+                val dt = if (last == 0L) 0f else (frame - last) / 1_000_000_000f
+                // The arcs stand still while they are dust, so they come back where they left.
+                if (currentMusic == 0f) cycle = (cycle + dt * IDLE_LOOPS) % 1f
+                last = frame
+                now = frame
+                val levels = dev.echo.player.playback.Levels.now()
+                heard = (heard + (if (levels != null) dt else -dt) / 0.4f).coerceIn(0f, 1f)
+                if (levels != null) {
+                    for (b in shown.indices) {
+                        val target = levels[b]
+                        // Up at once (a beat), down gently (a release), never slower than the frame.
+                        shown[b] = if (target > shown[b]) shown[b] + (target - shown[b]) * 0.6f
+                        else shown[b] + (target - shown[b]) * (dt * 10f).coerceAtMost(1f)
+                    }
                 }
-                last = now
             }
-            // About 30 frames a second: arcs this slow look the same at 60 or 120 Hz,
-            // and the phone isn't asked to redraw in between (saves battery).
-            delay(FRAME_GAP_MS)
+            // The bars and the dust need every frame; the arcs alone are slow enough for ~30 a
+            // second, and the phone can rest in between.
+            if (currentMusic == 0f) delay(FRAME_GAP_MS)
         }
     }
-    Canvas(modifier) {
-        val center = Offset(size.width / 2, size.height / 2)
-        val reach = size.width / 2
-        // Arcs never grow taller than this, so far out they flatten into gentle curves.
-        val maxHalfHeight = size.height * 0.42f
-        val dot = 6.dp.toPx()
-        val thick = 3.dp.toPx()
-        val thin = 1.dp.toPx()
-        val brightness = 0.75f + 0.25f * energy
-        for (k in 0 until ARCS) {
-            val p = (cycle + k / ARCS.toFloat()) % 1f // 0 at the dot, 1 at the edge
-            val r = dot * 2.2f + (reach - dot * 2.2f) * p
-            // Eases in as it leaves the dot, fades out towards the edge.
-            val alpha = brightness * (p / 0.08f).coerceAtMost(1f) * (1f - p) * (1f - p)
-            if (alpha <= 0.01f) continue
-            val half = Math.toDegrees(asin((maxHalfHeight / r).coerceAtMost(1f)).toDouble()).toFloat()
-                .coerceAtMost(MAX_HALF_SWEEP)
-            val stroke = Stroke(width = thick + (thin - thick) * p, cap = StrokeCap.Round)
-            val topLeft = Offset(center.x - r, center.y - r)
-            val arcSize = Size(r * 2, r * 2)
-            val color = Color.White.copy(alpha = alpha)
-            drawArc(color, -half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
-            drawArc(color, 180f - half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+    Canvas(modifier.clipToBounds()) {
+        @Suppress("UNUSED_EXPRESSION") now // redraw every frame
+        val calm = music == 0f
+        if (calm) {
+            dust[0] = null
+            drawMark(cycle)
+        } else {
+            val specks = dust[0]?.takeIf { it.width == size.width && it.height == size.height }
+                ?: Dust.of(this, cycle).also { dust[0] = it }
+            drawDust(specks, music)
         }
-        // The dot swells a little each time an arc leaves it.
-        val sinceEmit = (cycle * ARCS) % 1f
-        val pulse = 1f + (0.12f + 0.12f * energy) * (1f - sinceEmit).let { it * it * it }
-        drawCircle(Color.White, radius = dot * pulse, center = center)
+        val rise = ((music - EQ_FROM) / (1f - EQ_FROM)).coerceIn(0f, 1f)
+        if (rise > 0f) drawEqualizer(rise, shown, heard, now)
+    }
+}
+
+/** The mark at [cycle] of its loop: the dot and the arcs leaving it. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMark(cycle: Float) {
+    val center = Offset(size.width / 2, size.height / 2)
+    markArcs(cycle) { r, half, width, alpha ->
+        val stroke = Stroke(width = width, cap = StrokeCap.Round)
+        val topLeft = Offset(center.x - r, center.y - r)
+        val arcSize = Size(r * 2, r * 2)
+        val color = Color.White.copy(alpha = alpha)
+        drawArc(color, -half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        drawArc(color, 180f - half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+    }
+    val sinceEmit = (cycle * ARCS) % 1f
+    val pulse = 1f + 0.12f * (1f - sinceEmit).let { it * it * it }
+    drawCircle(Color.White, radius = 6.dp.toPx() * pulse, center = center)
+}
+
+/** Each arc of the mark at [cycle]: its radius, half sweep in degrees, stroke width and alpha. */
+private inline fun androidx.compose.ui.graphics.drawscope.DrawScope.markArcs(
+    cycle: Float,
+    arc: (r: Float, half: Float, width: Float, alpha: Float) -> Unit,
+) {
+    val reach = size.width / 2
+    // Arcs never grow taller than this, so far out they flatten into gentle curves.
+    val maxHalfHeight = size.height * 0.42f
+    val dot = 6.dp.toPx()
+    val thick = 3.dp.toPx()
+    val thin = 1.dp.toPx()
+    for (k in 0 until ARCS) {
+        val p = (cycle + k / ARCS.toFloat()) % 1f // 0 at the dot, 1 at the edge
+        val r = dot * 2.2f + (reach - dot * 2.2f) * p
+        // Eases in as it leaves the dot, fades out towards the edge.
+        val alpha = 0.75f * (p / 0.08f).coerceAtMost(1f) * (1f - p) * (1f - p)
+        if (alpha <= 0.01f) continue
+        val half = Math.toDegrees(asin((maxHalfHeight / r).coerceAtMost(1f)).toDouble()).toFloat()
+            .coerceAtMost(MAX_HALF_SWEEP)
+        arc(r, half, thick + (thin - thick) * p, alpha)
+    }
+}
+
+/**
+ * The mark as specks: where each one sits in the mark, how bright it is there, where the wind
+ * takes it and when it lets go. Kept in flat arrays, there are a couple of thousand of them.
+ */
+private class Dust(
+    val width: Float,
+    val height: Float,
+    val x: FloatArray,
+    val y: FloatArray,
+    val alpha: FloatArray,
+    val dx: FloatArray,
+    val dy: FloatArray,
+    val start: FloatArray,
+    val size: Float,
+) {
+    companion object {
+        fun of(scope: androidx.compose.ui.graphics.drawscope.DrawScope, cycle: Float): Dust = with(scope) {
+            val random = java.util.Random(7)
+            val step = 1.4.dp.toPx() // one speck every this much of the mark, along and across
+            val xs = ArrayList<Float>(); val ys = ArrayList<Float>(); val alphas = ArrayList<Float>()
+            fun add(px: Float, py: Float, a: Float) { xs += px; ys += py; alphas += a }
+            val center = Offset(size.width / 2, size.height / 2)
+            markArcs(cycle) { r, half, width, a ->
+                val across = (width / step).toInt().coerceAtLeast(1)
+                val along = (r * Math.toRadians(half * 2.0).toFloat() / step).toInt().coerceAtLeast(1)
+                for (side in 0..1) {
+                    val from = if (side == 0) -half else 180f - half
+                    for (i in 0..along) {
+                        val angle = Math.toRadians((from + half * 2 * i / along).toDouble())
+                        for (j in 0 until across) {
+                            val rr = r - width / 2 + width * (j + 0.5f) / across
+                            add(center.x + rr * kotlin.math.cos(angle).toFloat(), center.y + rr * kotlin.math.sin(angle).toFloat(), a)
+                        }
+                    }
+                }
+            }
+            val dot = 6.dp.toPx() * 1.12f
+            var gy = -dot
+            while (gy <= dot) {
+                var gx = -dot
+                while (gx <= dot) {
+                    if (gx * gx + gy * gy <= dot * dot) add(center.x + gx, center.y + gy, 1f)
+                    gx += step
+                }
+                gy += step
+            }
+            val n = xs.size
+            val wind = size.width * 0.22f
+            Dust(
+                width = size.width,
+                height = size.height,
+                x = FloatArray(n) { xs[it] },
+                y = FloatArray(n) { ys[it] },
+                alpha = FloatArray(n) { alphas[it] },
+                // Blown up and to the right, each speck its own way.
+                dx = FloatArray(n) { wind * (0.35f + 0.9f * random.nextFloat()) },
+                dy = FloatArray(n) { -wind * (0.15f + 0.75f * random.nextFloat()) + (random.nextFloat() - 0.5f) * wind * 0.5f },
+                // Lets go left to right, with a little scatter, like a page burning from its edge.
+                start = FloatArray(n) {
+                    val along = xs[it] / size.width
+                    ((along * 0.8f + random.nextFloat() * 0.2f) * (DUST_END - SPECK_LIFE)).coerceAtLeast(0f)
+                },
+                size = step * 1.15f,
+            )
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDust(dust: Dust, music: Float) {
+    val s = dust.size
+    for (i in dust.x.indices) {
+        val t = ((music - dust.start[i]) / SPECK_LIFE).coerceIn(0f, 1f)
+        if (t >= 1f) continue
+        // Slow to come loose, then carried off faster and faster; fades and shrinks as it goes.
+        val travel = t * t
+        val a = dust.alpha[i] * (1f - t) * (1f - t)
+        if (a <= 0.01f) continue
+        val side = s * (1f - 0.5f * t)
+        drawRect(
+            Color.White.copy(alpha = a),
+            topLeft = Offset(dust.x[i] + dust.dx[i] * travel - side / 2, dust.y[i] + dust.dy[i] * travel - side / 2),
+            size = Size(side, side),
+        )
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEqualizer(rise: Float, shown: FloatArray, heard: Float, nowNanos: Long) {
+    val bands = shown.size
+    val count = bands * 2
+    val center = Offset(size.width / 2, size.height / 2)
+    val span = size.width * 0.86f
+    val step = span / count
+    val barWidth = step * 0.56f
+    val tallest = size.height * 0.84f
+    val t = nowNanos / 1_000_000_000.0
+    for (i in 0 until count) {
+        // Mirrored: the bass in the middle, the treble at both edges.
+        val band = if (i < bands) bands - 1 - i else i - bands
+        val fromMiddle = kotlin.math.abs(i - (count - 1) / 2f) / (count / 2f)
+        // Bars reach full height from the middle out, a little later towards the edges.
+        val grow = ((rise - fromMiddle * 0.35f) / 0.65f).coerceIn(0f, 1f).let { 1f - (1f - it) * (1f - it) * (1f - it) }
+        if (grow <= 0f) continue
+        // Until the sound is heard, a low, slow sway says "listening".
+        val waiting = 0.08f + 0.07f * kotlin.math.sin(t * 2.2 + band * 0.7).toFloat()
+        val level = waiting + (shown[band] - waiting) * heard
+        val h = (barWidth + (tallest - barWidth) * level) * grow
+        val x = center.x - span / 2 + step * i + (step - barWidth) / 2
+        drawRoundRect(
+            Color.White.copy(alpha = (0.45f + 0.55f * level) * grow),
+            topLeft = Offset(x, center.y - h / 2),
+            size = Size(barWidth, h.coerceAtLeast(barWidth * grow)),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2),
+        )
     }
 }
 
 private const val ARCS = 7
 private const val MAX_HALF_SWEEP = 52f
-private const val IDLE_LOOPS = 0.07f // a full loop in ~14 s at rest
-private const val PLAYING_LOOPS = 0.14f
+private const val IDLE_LOOPS = 0.07f // a full loop in ~14 s
 private const val FRAME_GAP_MS = 25L // plus the wait for the next screen refresh, ~1/30 s
+private const val MORPH_MS = 1500
+/** Share of the change by which the last speck is gone. */
+private const val DUST_END = 0.75f
+/** Share of the change one speck takes from letting go to vanishing. */
+private const val SPECK_LIFE = 0.32f
+/** The equalizer starts rising at this share of the change, while the last dust still blows. */
+private const val EQ_FROM = 0.45f
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ListenScreen(
     player: PlayerUiState,
@@ -159,8 +338,8 @@ fun ListenScreen(
     onTogglePlay: () -> Unit,
     onPlay: (List<Track>, Int) -> Unit,
     onOpenJournal: () -> Unit,
+    showWaveHint: Boolean = true,
 ) {
-    val topArtists = remember(favorites, stats) { topArtists(favorites, stats) }
     val recent = remember(stats) {
         stats.values.sortedByDescending { it.lastPlayed }.filter { it.plays > 0 }.take(12).map { it.track }
     }
@@ -183,7 +362,7 @@ fun ListenScreen(
                 .border(0.75.dp, Ink.Hairline, RoundedCornerShape(24.dp)),
         ) {
             WaveLines(
-                playing = wavePlaying,
+                sounding = player.isPlaying,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(168.dp)
@@ -191,12 +370,15 @@ fun ListenScreen(
             )
             Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
                 Text("Моя волна", style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Похожее на то, что ты дослушиваешь. Пропущенное сразу больше не попадётся",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Ink.TextSecondary,
-                )
+                // How the wave works, for the first few launches; after that it's known.
+                if (showWaveHint) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Похожее на то, что ты дослушиваешь. Пропущенное сразу больше не попадётся",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Ink.TextSecondary,
+                    )
+                }
                 Spacer(Modifier.height(20.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val label = when {
@@ -244,26 +426,6 @@ fun ListenScreen(
             }
         }
 
-        if (topArtists.isNotEmpty()) {
-            SectionTitle("Твои исполнители")
-            FlowRow(
-                Modifier.padding(horizontal = ScreenPadding),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                topArtists.forEach {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Ink.Text,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Ink.Surface)
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
-                }
-            }
-        }
         // Quiet footer: which version this is, and the diary for reporting a problem.
         val context = androidx.compose.ui.platform.LocalContext.current
         val version = remember {
@@ -290,16 +452,6 @@ private fun SectionTitle(text: String) {
         color = Ink.Text,
         modifier = Modifier.padding(start = ScreenPadding, top = 32.dp, bottom = 12.dp),
     )
-}
-
-private fun topArtists(favorites: List<Track>, stats: Map<String, PlayStat>): List<String> {
-    val score = HashMap<String, Int>()
-    favorites.forEach { score.merge(it.artist, 3, Int::plus) }
-    stats.values.forEach { score.merge(it.track.artist, it.plays - it.skips, Int::plus) }
-    return score.filter { it.key.isNotBlank() && it.value > 0 }
-        .entries.sortedByDescending { it.value }
-        .take(10)
-        .map { it.key }
 }
 
 // ---------------------------------------------------------------- Mine
@@ -382,6 +534,7 @@ fun CollectionScreen(
     playlistActions: PlaylistActions,
     onPlay: (List<Track>, Int, Boolean) -> Unit,
     onDownloadAll: (List<Track>) -> Unit,
+    onMoveFavorite: (Int, Int) -> Unit,
 ) {
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val open = playlists.firstOrNull { it.id == openId }
@@ -427,6 +580,7 @@ fun CollectionScreen(
                 onOpen = { openId = it },
                 onPlay = onPlay,
                 onDownloadAll = onDownloadAll,
+                onMoveFavorite = onMoveFavorite,
             )
         }
     }
@@ -443,6 +597,7 @@ private fun MineOverview(
     onOpen: (String) -> Unit,
     onPlay: (List<Track>, Int, Boolean) -> Unit,
     onDownloadAll: (List<Track>) -> Unit,
+    onMoveFavorite: (Int, Int) -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val favoriteIds = remember(favorites) { favorites.map { it.id }.toSet() }
@@ -508,8 +663,16 @@ private fun MineOverview(
                 }
 
                 else -> {
-                    val tracks = if (t == 1) favorites else downloaded
-                    val playable = if (t == 1) favorites else downloads.values.filter { it.completed }.map { it.track }
+                    // Favorites can be put in order by hand: hold a row and drag it.
+                    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                    val (order, reorder, reorderable) = rememberTrackOrder(
+                        tracks = if (t == 1) favorites else downloaded,
+                        list = list,
+                        enabled = t == 1,
+                        onMove = onMoveFavorite,
+                    )
+                    val tracks = order
+                    val playable = if (t == 1) order else downloads.values.filter { it.completed }.map { it.track }
                     if (tracks.isEmpty()) {
                         EmptyNote(
                             if (t == 1) "Нажми на сердце в плеере, и трек появится здесь"
@@ -517,7 +680,8 @@ private fun MineOverview(
                         )
                     } else {
                         LazyColumn(
-                            Modifier.fillMaxSize(),
+                            Modifier.fillMaxSize().then(reorderable),
+                            state = list,
                             contentPadding = PaddingValues(bottom = LocalBottomInset.current + 16.dp),
                         ) {
                             item(key = "actions") {
@@ -547,7 +711,7 @@ private fun MineOverview(
                                     favorite = track.id in favoriteIds,
                                     download = downloads[track.id],
                                     actions = actions,
-                                    modifier = Modifier.animateItem(),
+                                    modifier = reorderItem(reorder, track.id),
                                     onClick = {
                                         val index = playable.indexOfFirst { it.id == track.id }
                                         if (index >= 0) onPlay(playable, index, false) else onPlay(listOf(track), 0, false)
@@ -568,6 +732,7 @@ class PlaylistActions(
     val rename: (Playlist) -> Unit,
     val delete: (Playlist) -> Unit,
     val removeTrack: (Playlist, Track) -> Unit,
+    val move: (Playlist, from: Int, to: Int) -> Unit,
 )
 
 @Composable
@@ -584,9 +749,18 @@ private fun PlaylistScreen(
 ) {
     val favoriteIds = remember(favorites) { favorites.map { it.id }.toSet() }
     var menu by remember { mutableStateOf(false) }
+    // Hold a track and drag it to put the playlist in order.
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val (order, reorder, reorderable) = rememberTrackOrder(
+        tracks = playlist.tracks,
+        list = list,
+        enabled = true,
+        onMove = { from, to -> playlistActions.move(playlist, from, to) },
+    )
 
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().then(reorderable),
+        state = list,
         contentPadding = PaddingValues(bottom = LocalBottomInset.current + 16.dp),
     ) {
         item(key = "header") {
@@ -648,7 +822,7 @@ private fun PlaylistScreen(
                 )
             }
         }
-        itemsIndexed(playlist.tracks, key = { _, t -> t.id }) { i, track ->
+        itemsIndexed(order, key = { _, t -> t.id }) { i, track ->
             TrackRow(
                 track = track,
                 current = track.id == player.current?.mediaId,
@@ -656,7 +830,7 @@ private fun PlaylistScreen(
                 favorite = track.id in favoriteIds,
                 download = downloads[track.id],
                 actions = actions,
-                modifier = Modifier.animateItem(),
+                modifier = reorderItem(reorder, track.id),
                 extraMenu = { close ->
                     DropdownMenuItem(
                         text = { Text("Убрать из плейлиста", color = Ink.Error) },
@@ -664,7 +838,7 @@ private fun PlaylistScreen(
                         onClick = { close(); playlistActions.removeTrack(playlist, track) },
                     )
                 },
-                onClick = { onPlay(playlist.tracks, i, false) },
+                onClick = { onPlay(order, i, false) },
             )
         }
     }

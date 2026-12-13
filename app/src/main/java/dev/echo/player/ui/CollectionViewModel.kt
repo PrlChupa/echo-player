@@ -34,6 +34,10 @@ class CollectionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeFromPlaylist(id: String, trackId: String) = echo.library.removeFromPlaylist(id, trackId)
 
+    fun moveInPlaylist(id: String, from: Int, to: Int) = echo.library.moveInPlaylist(id, from, to)
+
+    fun moveFavorite(from: Int, to: Int) = echo.library.moveFavorite(from, to)
+
     fun download(track: Track) {
         val existing = downloads.value[track.id]
         if (existing == null || existing.failed) echo.downloads.download(track)

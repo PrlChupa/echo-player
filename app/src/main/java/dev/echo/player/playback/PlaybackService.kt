@@ -45,7 +45,16 @@ class PlaybackService : MediaSessionService() {
             .setUpstreamDataSourceFactory(recent)
             .setCacheWriteDataSinkFactory(null)
 
-        val player = ExoPlayer.Builder(this)
+        // The sound goes through LevelsAudioSink, which tells the wave card how loud each band is.
+        val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: android.content.Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): androidx.media3.exoplayer.audio.AudioSink? =
+                super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)?.let(::LevelsAudioSink)
+        }
+        val player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(offlineFirst))
             .setAudioAttributes(
                 AudioAttributes.Builder()

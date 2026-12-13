@@ -100,6 +100,8 @@ import dev.echo.player.ui.tappable
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    private var showWaveHint = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -107,6 +109,11 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         Journal.log("экран: открыт${if (savedInstanceState != null) " (восстановлен)" else ""}")
+        // "Моя волна" explains itself on the first few launches; after that it's known.
+        val prefs = getSharedPreferences("echo", MODE_PRIVATE)
+        val launches = prefs.getInt("launches", 0) + if (savedInstanceState == null) 1 else 0
+        if (savedInstanceState == null) prefs.edit().putInt("launches", launches).apply()
+        showWaveHint = launches <= WAVE_HINT_LAUNCHES
         // The last word on "Back": when nothing inside Echo wants it (we're on "Слушать" with the
         // player closed), Echo goes to the background instead of closing its screen, so the
         // player stays connected and the music keeps playing. Handlers added later in Compose
@@ -118,7 +125,7 @@ class MainActivity : ComponentActivity() {
             }
         })
         setContent {
-            EchoTheme { AppRoot() }
+            EchoTheme { AppRoot(showWaveHint = showWaveHint) }
         }
     }
 
@@ -153,6 +160,7 @@ private sealed interface Naming {
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun AppRoot(
+    showWaveHint: Boolean,
     search: SearchViewModel = viewModel(),
     player: PlayerViewModel = viewModel(),
     collection: CollectionViewModel = viewModel(),
@@ -195,6 +203,7 @@ private fun AppRoot(
             rename = { naming = Naming.Rename(it) },
             delete = { deleting = it },
             removeTrack = { p, t -> collection.removeFromPlaylist(p.id, t.id) },
+            move = { p, from, to -> collection.moveInPlaylist(p.id, from, to) },
         )
     }
     val onDownloadAll = { tracks: List<Track> ->
@@ -275,6 +284,7 @@ private fun AppRoot(
                                 onTogglePlay = player::togglePlay,
                                 onPlay = { tracks, i -> player.playAll(tracks, i) },
                                 onOpenJournal = { journal = Journal.read().lines().takeLast(150).joinToString("\n") },
+                                showWaveHint = showWaveHint,
                             )
                             Tab.Search -> SearchScreen(
                                 vm = search,
@@ -293,6 +303,7 @@ private fun AppRoot(
                                 playlistActions = playlistActions,
                                 onPlay = { tracks, i, shuffle -> player.playAll(tracks, i, shuffle) },
                                 onDownloadAll = onDownloadAll,
+                                onMoveFavorite = collection::moveFavorite,
                             )
                         }
                     }
@@ -586,3 +597,6 @@ private fun AskToRunUnrestricted(playing: Boolean) {
         }
     }
 }
+
+/** How many launches show the line explaining "Моя волна". */
+private const val WAVE_HINT_LAUNCHES = 6

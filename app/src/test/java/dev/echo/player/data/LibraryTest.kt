@@ -1,6 +1,7 @@
 package dev.echo.player.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -70,5 +71,98 @@ class LibraryTest {
         assertEquals("Новый плейлист", library.playlists.value.last().name)
         library.deletePlaylist(first)
         assertTrue(library.playlists.value.none { it.id == first })
+    }
+
+    /** A clock that moves on one millisecond per reading, so every change gets its own time. */
+    private class Ticks(var now: Long = 1_000) : () -> Long {
+        override fun invoke() = now++
+    }
+
+    @Test
+    fun changesAreStampedAndRemovalsRemembered() {
+        val file = tempFile()
+        val clock = Ticks()
+        val library = Library(file, clock)
+        library.toggleFavorite(track("a"))
+        library.toggleFavorite(track("b"))
+        val added = library.syncMarks().favoriteAddedAt
+        assertTrue(added.getValue("b") > added.getValue("a"))
+
+        library.toggleFavorite(track("a")) // removed
+        assertEquals(setOf("a"), library.syncMarks().removedFavorites.keys)
+        assertFalse("a" in library.syncMarks().favoriteAddedAt)
+        library.toggleFavorite(track("a")) // and back: no longer marked removed
+        assertTrue(library.syncMarks().removedFavorites.isEmpty())
+        assertTrue(library.syncMarks().favoriteAddedAt.getValue("a") > added.getValue("b"))
+
+        val beforeMove = library.syncMarks().favoritesOrderUpdatedAt
+        library.moveFavorite(0, 1)
+        assertTrue(library.syncMarks().favoritesOrderUpdatedAt > beforeMove)
+
+        val id = library.createPlaylist("Ночь")
+        val created = library.playlists.value.single()
+        library.renamePlaylist(id, "Ночь") // same name: nothing changes
+        assertEquals(created, library.playlists.value.single())
+        library.addToPlaylist(id, listOf(track("x")))
+        val p = library.playlists.value.single()
+        assertEquals(created.nameUpdatedAt, p.nameUpdatedAt)
+        assertTrue(p.tracksUpdatedAt > created.tracksUpdatedAt)
+        library.renamePlaylist(id, "День")
+        assertTrue(library.playlists.value.single().nameUpdatedAt > p.tracksUpdatedAt)
+
+        val gone = library.createPlaylist("Удалить")
+        library.deletePlaylist(gone)
+        assertEquals(listOf(id), library.playlists.value.map { it.id })
+        assertEquals(setOf(gone), library.syncMarks().removedPlaylists.keys)
+
+        library.flush()
+        val reloaded = Library(file, clock)
+        assertEquals(library.syncMarks(), reloaded.syncMarks())
+        assertEquals(library.playlists.value, reloaded.playlists.value)
+        assertEquals(library.favorites.value, reloaded.favorites.value)
+    }
+
+    @Test
+    fun aClockThatWentBackStillMovesChangesForward() {
+        val clock = Ticks(now = 5_000)
+        val library = Library(tempFile(), clock)
+        library.toggleFavorite(track("a"))
+        val first = library.syncMarks().favoriteAddedAt.getValue("a")
+        clock.now = 10 // the system clock was set back
+        library.toggleFavorite(track("a"))
+        assertTrue(library.syncMarks().removedFavorites.getValue("a") > first)
+    }
+
+    @Test
+    fun aFileFromBeforeSyncStillOpens() {
+        val file = tempFile()
+        file.writeText(
+            """{"favorites":[{"id":"a","title":"A","artist":"X","duration":1,"thumbnail":null}],
+               "playlists":[{"id":"p","name":"Старый","createdAt":777,"tracks":[]}],"stats":[]}"""
+        )
+        val library = Library(file)
+        assertEquals(listOf("a"), library.favorites.value.map { it.id })
+        val p = library.playlists.value.single()
+        assertEquals(777, p.nameUpdatedAt)
+        assertEquals(777, p.tracksUpdatedAt)
+        assertEquals(SyncMarks(favoriteAddedAt = mapOf("a" to 0L)), library.syncMarks())
+    }
+
+    @Test
+    fun removalsOlderThanAYearAreForgotten() {
+        val file = tempFile()
+        val year = 365L * 24 * 60 * 60 * 1000
+        val clock = Ticks(now = 1_000)
+        Library(file, clock).apply {
+            toggleFavorite(track("old")); toggleFavorite(track("old"))
+            deletePlaylist(createPlaylist("x"))
+            flush()
+        }
+        clock.now = 1_000 + year - 100
+        assertEquals(1, Library(file, clock).syncMarks().removedFavorites.size)
+        clock.now = 1_000 + year + 100
+        val later = Library(file, clock).syncMarks()
+        assertTrue(later.removedFavorites.isEmpty())
+        assertTrue(later.removedPlaylists.isEmpty())
     }
 }

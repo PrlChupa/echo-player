@@ -169,13 +169,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMark(cycle: Flo
         val stroke = Stroke(width = width, cap = StrokeCap.Round)
         val topLeft = Offset(center.x - r, center.y - r)
         val arcSize = Size(r * 2, r * 2)
-        val color = Color.White.copy(alpha = alpha)
+        val color = Ink.Text.copy(alpha = alpha)
         drawArc(color, -half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
         drawArc(color, 180f - half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
     }
     val sinceEmit = (cycle * ARCS) % 1f
     val pulse = 1f + 0.12f * (1f - sinceEmit).let { it * it * it }
-    drawCircle(Color.White, radius = 6.dp.toPx() * pulse, center = center)
+    drawCircle(Ink.Text, radius = 6.dp.toPx() * pulse, center = center)
 }
 
 /** Each arc of the mark at [cycle]: its radius, half sweep in degrees, stroke width and alpha. */
@@ -280,7 +280,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDust(dust: Dust
         if (a <= 0.01f) continue
         val side = s * (1f - 0.5f * t)
         drawRect(
-            Color.White.copy(alpha = a),
+            Ink.Text.copy(alpha = a),
             topLeft = Offset(dust.x[i] + dust.dx[i] * travel - side / 2, dust.y[i] + dust.dy[i] * travel - side / 2),
             size = Size(side, side),
         )
@@ -311,7 +311,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEqualizer(rise:
         val h = (barWidth + (tallest - barWidth) * level) * grow
         val x = center.x - span / 2 + step * i + (step - barWidth) / 2
         drawRoundRect(
-            Color.White.copy(alpha = (0.45f + 0.55f * level) * grow),
+            Ink.Text.copy(alpha = (0.45f + 0.55f * level) * grow),
             topLeft = Offset(x, base - h.coerceAtLeast(barWidth * grow)),
             size = Size(barWidth, h.coerceAtLeast(barWidth * grow)),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2),
@@ -339,7 +339,8 @@ fun ListenScreen(
     onStartWave: () -> Unit,
     onTogglePlay: () -> Unit,
     onPlay: (List<Track>, Int) -> Unit,
-    onOpenJournal: () -> Unit,
+    onReportProblem: () -> Unit,
+    onOpenSettings: () -> Unit,
     showWaveHint: Boolean = true,
 ) {
     val recent = remember(stats) {
@@ -353,7 +354,7 @@ fun ListenScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = LocalBottomInset.current),
     ) {
-        LargeTitle("Слушать")
+        LargeTitle(S.listen, trailing = { SettingsButton(onOpenSettings) })
 
         Column(
             Modifier
@@ -371,12 +372,12 @@ fun ListenScreen(
                     .padding(horizontal = 4.dp),
             )
             Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-                Text("Моя волна", style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
+                Text(S.myWave, style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
                 // How the wave works, for the first few launches; after that it's known.
                 if (showWaveHint) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Похожее на то, что ты дослушиваешь. Пропущенное сразу больше не попадётся",
+                        S.waveHint,
                         style = MaterialTheme.typography.bodyMedium,
                         color = Ink.TextSecondary,
                     )
@@ -384,10 +385,10 @@ fun ListenScreen(
                 Spacer(Modifier.height(20.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val label = when {
-                        player.waveLoading -> "Подбираю"
-                        wavePlaying -> "Пауза"
-                        player.waveActive -> "Продолжить"
-                        else -> "Слушать"
+                        player.waveLoading -> S.picking
+                        wavePlaying -> S.pause
+                        player.waveActive -> S.resume
+                        else -> S.listen
                     }
                     CapsuleButton(
                         text = label,
@@ -401,14 +402,14 @@ fun ListenScreen(
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Ink.TextSecondary)
                     } else if (player.waveActive) {
                         Spacer(Modifier.width(8.dp))
-                        CapsuleButton("Заново", null, primary = false, onClick = onStartWave)
+                        CapsuleButton(S.again, null, primary = false, onClick = onStartWave)
                     }
                 }
             }
         }
 
         if (recent.isNotEmpty()) {
-            SectionTitle("Недавно")
+            SectionTitle(S.recently)
             LazyRow(
                 contentPadding = PaddingValues(horizontal = ScreenPadding),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -434,12 +435,12 @@ fun ListenScreen(
             runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
         }
         Text(
-            "Echo ${version.orEmpty()}  ·  Журнал",
+            "Echo ${version.orEmpty()}  ·  ${S.reportProblem}",
             style = MaterialTheme.typography.bodySmall,
             color = Ink.TextMuted,
             modifier = Modifier
                 .padding(start = ScreenPadding, top = 32.dp)
-                .tappable(onClick = onOpenJournal)
+                .tappable(onClick = onReportProblem)
                 .padding(vertical = 8.dp),
         )
         Spacer(Modifier.height(24.dp))
@@ -447,7 +448,7 @@ fun ListenScreen(
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+fun SectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleLarge,
@@ -460,7 +461,7 @@ private fun SectionTitle(text: String) {
 
 /** iOS-style segmented control: the thumb slides with a spring. */
 @Composable
-private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -606,9 +607,9 @@ private fun MineOverview(
     val downloaded = remember(downloads) { downloads.values.map { it.track } }
 
     Column(Modifier.fillMaxSize()) {
-        LargeTitle("Моё")
+        LargeTitle(S.navMine)
         Segmented(
-            options = listOf("Плейлисты", "Избранное", "Скачанное"),
+            options = listOf(S.playlists, S.favorites, S.downloaded),
             selected = tab,
             onSelect = { tab = it },
             modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
@@ -637,7 +638,7 @@ private fun MineOverview(
                                 contentAlignment = Alignment.Center,
                             ) { Icon(AppIcons.Add, null, Modifier.size(32.dp), tint = Ink.TextSecondary) }
                             Spacer(Modifier.height(8.dp))
-                            Text("Новый плейлист", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Ink.Text)
+                            Text(S.newPlaylist, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Ink.Text)
                             Text(" ", style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -656,7 +657,7 @@ private fun MineOverview(
                     if (playlists.isEmpty()) {
                         item(span = { GridItemSpan(2) }) {
                             Text(
-                                "Собирай треки в плейлисты: «⋯» у трека → «В плейлист»",
+                                S.playlistsHint,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Ink.TextMuted,
                             )
@@ -677,8 +678,8 @@ private fun MineOverview(
                     val playable = if (t == 1) order else downloads.values.filter { it.completed }.map { it.track }
                     if (tracks.isEmpty()) {
                         EmptyNote(
-                            if (t == 1) "Нажми на сердце в плеере, и трек появится здесь"
-                            else "Скачанное играет без интернета. Скачать можно из меню трека или в плеере",
+                            if (t == 1) S.favoritesHint
+                            else S.downloadsHint,
                         )
                     } else {
                         LazyColumn(
@@ -691,8 +692,8 @@ private fun MineOverview(
                                     Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = 8.dp, bottom = 12.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    CapsuleButton("Слушать", AppIcons.Play, primary = true, enabled = playable.isNotEmpty()) { onPlay(playable, 0, false) }
-                                    CapsuleButton("Перемешать", AppIcons.Shuffle, primary = false, enabled = playable.isNotEmpty()) { onPlay(playable, 0, true) }
+                                    CapsuleButton(S.listen, AppIcons.Play, primary = true, enabled = playable.isNotEmpty()) { onPlay(playable, 0, false) }
+                                    CapsuleButton(S.shuffle, AppIcons.Shuffle, primary = false, enabled = playable.isNotEmpty()) { onPlay(playable, 0, true) }
                                     if (t == 1 && favorites.any { downloads[it.id]?.completed != true }) {
                                         Box(
                                             Modifier
@@ -701,7 +702,7 @@ private fun MineOverview(
                                                 .background(Ink.SurfaceHigh)
                                                 .tappable { onDownloadAll(favorites) },
                                             contentAlignment = Alignment.Center,
-                                        ) { Icon(AppIcons.Download, "Скачать всё", Modifier.size(18.dp), tint = Ink.Text) }
+                                        ) { Icon(AppIcons.Download, S.downloadAll, Modifier.size(18.dp), tint = Ink.Text) }
                                     }
                                 }
                             }
@@ -775,12 +776,12 @@ private fun PlaylistScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(AppIcons.Back, null, tint = Ink.Text)
-                        Text("Моё", style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
+                        Text(S.navMine, style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
                     }
                     Spacer(Modifier.weight(1f))
                     Box {
                         Box(Modifier.size(44.dp).tappable { menu = true }, contentAlignment = Alignment.Center) {
-                            Icon(AppIcons.MoreHorizontal, "Действия с плейлистом", tint = Ink.Text)
+                            Icon(AppIcons.MoreHorizontal, S.playlistMenu, tint = Ink.Text)
                         }
                         DropdownMenu(
                             expanded = menu,
@@ -788,9 +789,9 @@ private fun PlaylistScreen(
                             shape = RoundedCornerShape(14.dp),
                             containerColor = Ink.SurfaceHigh,
                         ) {
-                            DropdownMenuItem(text = { Text("Переименовать", color = Ink.Text) }, onClick = { menu = false; playlistActions.rename(playlist) })
-                            DropdownMenuItem(text = { Text("Скачать всё", color = Ink.Text) }, onClick = { menu = false; onDownloadAll(playlist.tracks) })
-                            DropdownMenuItem(text = { Text("Удалить плейлист", color = Ink.Error) }, onClick = { menu = false; playlistActions.delete(playlist) })
+                            DropdownMenuItem(text = { Text(S.rename, color = Ink.Text) }, onClick = { menu = false; playlistActions.rename(playlist) })
+                            DropdownMenuItem(text = { Text(S.downloadAll, color = Ink.Text) }, onClick = { menu = false; onDownloadAll(playlist.tracks) })
+                            DropdownMenuItem(text = { Text(S.deletePlaylist, color = Ink.Error) }, onClick = { menu = false; playlistActions.delete(playlist) })
                         }
                     }
                 }
@@ -799,15 +800,15 @@ private fun PlaylistScreen(
                     Spacer(Modifier.height(16.dp))
                     Text(playlist.name, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, modifier = Modifier.padding(horizontal = 32.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
-                        if (playlist.tracks.isEmpty()) "Пока пусто"
+                        if (playlist.tracks.isEmpty()) S.empty
                         else "${tracksCount(playlist.tracks.size)} · ${formatTotal(playlist.tracks.sumOf { it.durationSec })}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Ink.TextSecondary,
                     )
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CapsuleButton("Слушать", AppIcons.Play, primary = true, enabled = playlist.tracks.isNotEmpty()) { onPlay(playlist.tracks, 0, false) }
-                        CapsuleButton("Перемешать", AppIcons.Shuffle, primary = false, enabled = playlist.tracks.isNotEmpty()) { onPlay(playlist.tracks, 0, true) }
+                        CapsuleButton(S.listen, AppIcons.Play, primary = true, enabled = playlist.tracks.isNotEmpty()) { onPlay(playlist.tracks, 0, false) }
+                        CapsuleButton(S.shuffle, AppIcons.Shuffle, primary = false, enabled = playlist.tracks.isNotEmpty()) { onPlay(playlist.tracks, 0, true) }
                     }
                     Spacer(Modifier.height(16.dp))
                 }
@@ -816,7 +817,7 @@ private fun PlaylistScreen(
         if (playlist.tracks.isEmpty()) {
             item(key = "empty") {
                 Text(
-                    "Добавляй треки из поиска или плеера: «⋯» → «В плейлист»",
+                    S.playlistEmptyHint,
                     style = MaterialTheme.typography.bodyMedium,
                     color = Ink.TextMuted,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 24.dp),
@@ -835,7 +836,7 @@ private fun PlaylistScreen(
                 modifier = reorderItem(reorder, track.id),
                 extraMenu = { close ->
                     DropdownMenuItem(
-                        text = { Text("Убрать из плейлиста", color = Ink.Error) },
+                        text = { Text(S.removeFromPlaylist, color = Ink.Error) },
                         leadingIcon = { Icon(AppIcons.Close, null, Modifier.size(18.dp), tint = Ink.Error) },
                         onClick = { close(); playlistActions.removeTrack(playlist, track) },
                     )
@@ -866,7 +867,7 @@ fun PlaylistPicker(
     ) {
         Column(Modifier.padding(bottom = 24.dp)) {
             Text(
-                "В плейлист",
+                S.addToPlaylist,
                 style = MaterialTheme.typography.titleLarge,
                 color = Ink.Text,
                 modifier = Modifier.padding(horizontal = ScreenPadding),
@@ -885,7 +886,7 @@ fun PlaylistPicker(
                     Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).border(0.75.dp, Ink.SurfaceHighest, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center,
                 ) { Icon(AppIcons.Add, null, tint = Ink.Text) }
-                Text("Новый плейлист", color = Ink.Text, modifier = Modifier.padding(start = 12.dp))
+                Text(S.newPlaylist, color = Ink.Text, modifier = Modifier.padding(start = 12.dp))
             }
             LazyColumn {
                 items(playlists, key = { it.id }) { playlist ->
@@ -895,7 +896,7 @@ fun PlaylistPicker(
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(playlist.name, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                if (has) "Уже здесь" else tracksCount(playlist.tracks.size),
+                                if (has) S.alreadyHere else tracksCount(playlist.tracks.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Ink.TextMuted,
                             )
@@ -939,7 +940,7 @@ fun NameDialog(
                 value = name,
                 onValueChange = { name = it },
                 singleLine = true,
-                placeholder = { Text("Название", color = Ink.TextMuted) },
+                placeholder = { Text(S.playlistName, color = Ink.TextMuted) },
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Ink.TextSecondary,
@@ -957,7 +958,7 @@ fun NameDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена", color = Ink.TextSecondary) }
+            TextButton(onClick = onDismiss) { Text(S.cancel, color = Ink.TextSecondary) }
         },
     )
 }
@@ -970,7 +971,7 @@ fun ConfirmDialog(text: String, confirm: String, onConfirm: () -> Unit, onDismis
         shape = RoundedCornerShape(20.dp),
         text = { Text(text, color = Ink.Text, style = MaterialTheme.typography.bodyLarge) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = Ink.Error, fontWeight = FontWeight.SemiBold) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = Ink.TextSecondary) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(S.cancel, color = Ink.TextSecondary) } },
     )
 }
 

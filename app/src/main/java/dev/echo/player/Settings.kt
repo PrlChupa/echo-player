@@ -1,0 +1,35 @@
+package dev.echo.player
+
+import android.content.Context
+import dev.echo.player.ui.Ink
+import dev.echo.player.ui.Lang
+import dev.echo.player.ui.Language
+import dev.echo.player.ui.ThemeMode
+
+/**
+ * The look and the language, remembered between launches. [init] puts them in place before
+ * anything is drawn; the setters switch them at once and keep the choice.
+ */
+object Settings {
+    private const val PREFS = "echo"
+
+    fun init(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        Ink.mode = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.Dark
+        Lang.current = Language.of(prefs.getString("language", null)) ?: Language.ofSystem()
+    }
+
+    /** Whether a language was picked by hand; until then Echo follows the phone. */
+    fun languageChosen(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains("language")
+
+    fun setTheme(context: Context, mode: ThemeMode) {
+        Ink.mode = mode
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("theme", mode.name).apply()
+    }
+
+    fun setLanguage(context: Context, language: Language) {
+        Lang.current = language
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("language", language.code).apply()
+    }
+}

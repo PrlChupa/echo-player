@@ -57,7 +57,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            _state.update { it.copy(error = "Не получилось воспроизвести трек") }
+            _state.update { it.copy(error = S.cantPlay) }
         }
     }
 
@@ -131,7 +131,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun startWave(onEmpty: (String) -> Unit) {
         if (_state.value.waveLoading) return
         if (!echo.wave.hasSeeds()) {
-            onEmpty("Добавь пару треков в избранное или послушай что-нибудь — волна подстроится")
+            onEmpty(S.waveNeedsHistory)
             return
         }
         _state.update { it.copy(waveLoading = true) }
@@ -141,7 +141,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(waveLoading = false) }
             if (batch.isEmpty()) {
                 echo.wave.stop()
-                onEmpty("Не получилось собрать волну. Проверь интернет")
+                onEmpty(S.waveFailed)
             } else {
                 startQueue(batch, 0, shuffle = false)
                 withController { it.repeatMode = Player.REPEAT_MODE_OFF }

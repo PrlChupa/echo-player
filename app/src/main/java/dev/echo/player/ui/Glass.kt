@@ -3,6 +3,7 @@ package dev.echo.player.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,28 +20,50 @@ import dev.chrisbanes.haze.blur.hazeBlur
 /** The content layer that glass surfaces blur. */
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 
-private val GlassStyle = HazeBlurStyle {
-    blurRadius(30.dp)
-    backgroundColor(Ink.Black)
-    colorEffects(listOf(HazeColorEffect.tint(Color(0xFF141416).copy(alpha = 0.58f))))
-    noiseFactor(0.05f)
+/**
+ * On light the blur is smaller and the tint thinner: frosted white over a white page is just
+ * white, so the covers underneath have to keep their shapes to show there is glass at all.
+ */
+private fun glassStyle(p: Palette) = HazeBlurStyle {
+    blurRadius(if (p.light) 16.dp else 30.dp)
+    backgroundColor(p.background)
+    colorEffects(listOf(HazeColorEffect.tint(p.glassTint)))
+    noiseFactor(if (p.light) 0.03f else 0.05f)
 }
 
-/** Light catching the top edge of the material, fading toward the bottom. */
-private val Rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.04f)))
+/**
+ * The edge of the material. On dark it's light catching the top edge and fading down; on light
+ * the same edge in ink, so white glass on a white page still has an outline.
+ */
+private fun rimOf(p: Palette) = if (p.light) {
+    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.22f), Color.Black.copy(alpha = 0.08f)))
+} else {
+    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.04f)))
+}
+
+/** On light: light pooled along the top and a faint shade below, so it reads as thick glass. */
+private val LightSheen = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.6f),
+    0.45f to Color.Transparent,
+    1f to Color.Black.copy(alpha = 0.04f),
+)
 
 /**
  * Frosted glass over whatever scrolls underneath (Android 12+ blurs for real;
- * older versions get a dense tint). A bright rim reads as the edge of the material.
+ * older versions get a dense tint). The rim reads as the edge of the material.
  */
 @Composable
 fun Modifier.glass(shape: Shape): Modifier {
     val haze = LocalHaze.current
+    val palette = Ink.palette
+    val style = remember(palette) { glassStyle(palette) }
+    val rim = remember(palette) { rimOf(palette) }
     val clipped = clip(shape)
     val material = if (haze != null) {
-        clipped.hazeBlur(input = HazeInput.Sources(haze), style = GlassStyle)
+        clipped.hazeBlur(input = HazeInput.Sources(haze), style = style)
     } else {
-        clipped.background(Color(0xEB121214))
+        clipped.background(palette.glassSolid)
     }
-    return material.border(0.75.dp, Rim, shape)
+    val lit = if (palette.light) material.background(LightSheen) else material
+    return lit.border(if (palette.light) 1.dp else 0.75.dp, rim, shape)
 }

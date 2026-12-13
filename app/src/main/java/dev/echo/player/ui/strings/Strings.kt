@@ -1,0 +1,123 @@
+package dev.echo.player.ui
+
+/** Every text Echo shows, in one language. Generated from the desktop texts plus the phone's own. */
+abstract class Strings {
+    abstract val settings: String
+    abstract val appearance: String
+    abstract val theme: String
+    abstract val themeDark: String
+    abstract val themeLight: String
+    abstract val language: String
+    abstract val about: String
+    abstract fun version(v: String): String
+    abstract val allVersions: String
+    abstract val navSearch: String
+    abstract val navMine: String
+    abstract val myWave: String
+    abstract val waveHint: String
+    abstract val waveNeedsHistory: String
+    abstract val waveFailed: String
+    abstract val listen: String
+    abstract val picking: String
+    abstract val pause: String
+    abstract val again: String
+    abstract val resume: String
+    abstract val recently: String
+    abstract val playNext: String
+    abstract val willPlayNext: String
+    abstract val addToQueue: String
+    abstract val addedToQueue: String
+    abstract val addFavorite: String
+    abstract val removeFavorite: String
+    abstract val addToPlaylist: String
+    abstract val removeFromPlaylist: String
+    abstract val rename: String
+    abstract val deletePlaylist: String
+    abstract val favorites: String
+    abstract val newPlaylist: String
+    abstract val create: String
+    abstract val save: String
+    abstract val cancel: String
+    abstract val delete: String
+    abstract val playlistCreated: String
+    abstract val playlistName: String
+    abstract val back: String
+    abstract val shuffle: String
+    abstract val empty: String
+    abstract val queue: String
+    abstract val clear: String
+    abstract val removeFromQueue: String
+    abstract val myWaveOnTheGo: String
+    abstract val previous: String
+    abstract val next: String
+    abstract val repeat: String
+    abstract val play: String
+    abstract val cantPlay: String
+    abstract val nothingFound: String
+    abstract val youtubeLimited: String
+    abstract val noYoutube: String
+    abstract val recentSearches: String
+    abstract val forgetSearch: String
+    abstract val clearSearch: String
+    abstract val searchPlaceholder: String
+    abstract fun alreadyIn(name: String): String
+    abstract fun addedTo(name: String): String
+    abstract fun deleteQuestion(name: String): String
+    abstract fun ofLength(time: String): String
+    abstract fun searchError(message: String): String
+    abstract fun tracks(n: Int): String
+    abstract val help: String
+    abstract val reportProblem: String
+    abstract val reportHint: String
+    abstract val reportPlaceholder: String
+    abstract val screenshotAttached: String
+    abstract val removeScreenshot: String
+    abstract val showDetails: String
+    abstract val hideDetails: String
+    abstract val sendOnGitHub: String
+    abstract val sendOnTelegram: String
+    abstract val copyReport: String
+    abstract val copied: String
+    abstract val sent: String
+    abstract val reportCode: String
+    abstract val lastError: String
+    abstract val whatHappened: String
+    abstract val screenshot: String
+    abstract val details: String
+    abstract val problemIn: String
+    abstract val themeSystem: String
+    abstract val removedFavorite: String
+    abstract val inFavorites: String
+    abstract val downloading: String
+    abstract val allDownloaded: String
+    abstract val downloadRemoved: String
+    abstract val playlistCreatedWithTrack: String
+    abstract val playlistDeleted: String
+    abstract val tracksStay: String
+    abstract val echoClosed: String
+    abstract val close: String
+    abstract val playlists: String
+    abstract val downloaded: String
+    abstract val playlistsHint: String
+    abstract val favoritesHint: String
+    abstract val downloadsHint: String
+    abstract val downloadAll: String
+    abstract val playlistMenu: String
+    abstract val playlistEmptyHint: String
+    abstract val alreadyHere: String
+    abstract val download: String
+    abstract val retry: String
+    abstract val findHint: String
+    abstract val downloadedLabel: String
+    abstract val trackActions: String
+    abstract val deleteDownload: String
+    abstract val cancelDownload: String
+    abstract val attachScreenshot: String
+    abstract val sentTelegram: String
+    abstract val sentTelegramShot: String
+    abstract val sentGitHubShot: String
+    abstract val attachHere: String
+    abstract val chooseLanguageHint: String
+    abstract fun downloadingN(n: Int): String
+    abstract fun duration(minutes: Long): String
+}

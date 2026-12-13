@@ -61,6 +61,7 @@ class EchoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Journal.init(this)
+        Settings.init(this)
         Journal.log("процесс запущен, версия ${packageManager.getPackageInfo(packageName, 0).versionName}")
         ExitReport.install(this)
         YouTube.init(OkHttpDownloader(http))

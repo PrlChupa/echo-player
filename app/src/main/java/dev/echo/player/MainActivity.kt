@@ -18,7 +18,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -82,6 +84,9 @@ import dev.echo.player.ui.EchoTheme
 import dev.echo.player.ui.FullPlayer
 import dev.echo.player.ui.Ink
 import dev.echo.player.ui.LaunchIntro
+import dev.echo.player.ui.ReportScreen
+import dev.echo.player.ui.S
+import dev.echo.player.ui.SettingsScreen
 import dev.echo.player.ui.ListenScreen
 import dev.echo.player.ui.LocalBottomInset
 import dev.echo.player.ui.LocalHaze
@@ -125,7 +130,16 @@ class MainActivity : ComponentActivity() {
             }
         })
         setContent {
-            EchoTheme { AppRoot(showWaveHint = showWaveHint) }
+            EchoTheme {
+                // Dark icons on the light theme's white status bar, light ones on black.
+                val light = Ink.palette.light
+                LaunchedEffect(light) {
+                    val bars = if (light) SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                    else SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                    enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                }
+                AppRoot(showWaveHint = showWaveHint)
+            }
         }
     }
 
@@ -145,11 +159,21 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    Listen("Слушать", AppIcons.Wave),
-    Search("Поиск", AppIcons.Search),
-    Mine("Моё", AppIcons.Library),
+private enum class Tab(val icon: ImageVector) {
+    Listen(AppIcons.Wave),
+    Search(AppIcons.Search),
+    Mine(AppIcons.Library);
+
+    val label: String
+        get() = when (this) {
+            Listen -> S.listen
+            Search -> S.navSearch
+            Mine -> S.navMine
+        }
 }
+
+/** A page over the tabs; deeper pages come later in the list. */
+private enum class Page { Settings, Report }
 
 /** Something to name: a new playlist (optionally starting with a track) or an existing one. */
 private sealed interface Naming {
@@ -185,16 +209,16 @@ private fun AppRoot(
 
     val actions = remember {
         TrackActions(
-            playNext = { player.playNext(it); say("Сыграет следующим") },
-            addToQueue = { player.addToQueue(it); say("В очереди") },
+            playNext = { player.playNext(it); say(S.willPlayNext) },
+            addToQueue = { player.addToQueue(it); say(S.addedToQueue) },
             toggleFavorite = {
                 val was = collection.favorites.value.any { f -> f.id == it.id }
                 collection.toggleFavorite(it)
-                say(if (was) "Убрано из избранного" else "В избранном")
+                say(if (was) S.removedFavorite else S.inFavorites)
             },
             addToPlaylist = { picking = it },
-            download = { collection.download(it); say("Скачиваю") },
-            removeDownload = { collection.removeDownload(it.id); say("Загрузка удалена") },
+            download = { collection.download(it); say(S.downloading) },
+            removeDownload = { collection.removeDownload(it.id); say(S.downloadRemoved) },
         )
     }
     val playlistActions = remember {
@@ -208,13 +232,15 @@ private fun AppRoot(
     }
     val onDownloadAll = { tracks: List<Track> ->
         val started = collection.downloadAll(tracks)
-        say(if (started > 0) "Скачиваю: ${started}" else "Всё уже скачано")
+        say(if (started > 0) S.downloadingN(started) else S.allDownloaded)
     }
 
     RequestNotificationPermission()
     val context = androidx.compose.ui.platform.LocalContext.current
     var exitReport by remember { mutableStateOf(ExitReport.consume(context)) }
-    var journal by remember { mutableStateOf<String?>(null) }
+    // Pages pushed over everything: settings, and the problem report reached from there.
+    var page by rememberSaveable { mutableStateOf<Page?>(null) }
+    var reportCrash by rememberSaveable { mutableStateOf<String?>(null) }
     var intro by rememberSaveable { mutableStateOf(true) }
     AskToRunUnrestricted(playing = ps.isPlaying)
     LaunchedEffect(ps.current == null) { if (ps.current == null) sheet.close() }
@@ -239,7 +265,7 @@ private fun AppRoot(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Ink.Black)
+                .background(Ink.Background)
                 .onSizeChanged { sheet.heightPx = it.height.toFloat().coerceAtLeast(1f) },
         ) {
             // The sheet's spring overshoots a little past "closed" and "open"; everything drawn
@@ -264,7 +290,7 @@ private fun AppRoot(
                     Modifier
                         .fillMaxSize()
                         .hazeSource(haze)
-                        .background(Ink.Black)
+                        .background(Ink.Background)
                         .statusBarsPadding(),
                 ) {
                     AnimatedContent(
@@ -283,7 +309,8 @@ private fun AppRoot(
                                 onStartWave = { player.startWave(onEmpty = say) },
                                 onTogglePlay = player::togglePlay,
                                 onPlay = { tracks, i -> player.playAll(tracks, i) },
-                                onOpenJournal = { journal = Journal.read().lines().takeLast(150).joinToString("\n") },
+                                onReportProblem = { reportCrash = null; page = Page.Report },
+                                onOpenSettings = { page = Page.Settings },
                                 showWaveHint = showWaveHint,
                             )
                             Tab.Search -> SearchScreen(
@@ -313,7 +340,7 @@ private fun AppRoot(
                     Modifier
                         .fillMaxWidth()
                         .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp)
-                        .background(Brush.verticalGradient(listOf(Ink.Black, Ink.Black.copy(alpha = 0.85f), Color.Transparent))),
+                        .background(Brush.verticalGradient(listOf(Ink.Background, Ink.Background.copy(alpha = 0.85f), Color.Transparent))),
                 )
                 // Dim as the player rises.
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = openness() * 0.6f }.background(Color.Black))
@@ -365,6 +392,36 @@ private fun AppRoot(
                     .padding(bottom = if (sheet.isOpen) navBar + 120.dp else bottomInset + 4.dp),
             )
 
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    val deeper = (targetState?.ordinal ?: -1) > (initialState?.ordinal ?: -1)
+                    if (deeper) {
+                        (slideInHorizontally(Motion.smooth()) { it } + fadeIn(Motion.quick())) togetherWith
+                            (slideOutHorizontally(Motion.smooth()) { -it / 4 } + fadeOut(Motion.quick()))
+                    } else {
+                        (slideInHorizontally(Motion.smooth()) { -it / 4 } + fadeIn(Motion.quick())) togetherWith
+                            (slideOutHorizontally(Motion.smooth()) { it } + fadeOut(Motion.quick()))
+                    }
+                },
+                label = "page",
+            ) { shown ->
+                when (shown) {
+                    Page.Settings -> SettingsScreen(onBack = { page = null }, onReport = { page = Page.Report })
+                    Page.Report -> ReportScreen(
+                        // Opened from the crash window or the footer, it goes back to where it came from.
+                        onBack = { page = if (reportCrash != null) null else Page.Settings },
+                        playerError = ps.error,
+                        crash = reportCrash,
+                        say = say,
+                    )
+                    null -> Unit
+                }
+            }
+            if (page != null) {
+                Hud(hud, solid = true, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = navBar + 24.dp))
+            }
+
             // Once per launch: the Echo mark pulses, then dissolves into the app.
             if (intro) LaunchIntro(onDone = { intro = false })
         }
@@ -377,7 +434,7 @@ private fun AppRoot(
             onPick = { playlist ->
                 picking = null
                 val added = collection.addToPlaylist(playlist.id, track)
-                say(if (added) "Добавлено в «${playlist.name}»" else "Уже в «${playlist.name}»")
+                say(if (added) S.addedTo(playlist.name) else S.alreadyIn(playlist.name))
             },
             onCreate = {
                 picking = null
@@ -389,20 +446,20 @@ private fun AppRoot(
 
     when (val n = naming) {
         is Naming.New -> NameDialog(
-            title = "Новый плейлист",
+            title = S.newPlaylist,
             initial = "",
-            confirm = "Создать",
+            confirm = S.create,
             onConfirm = { name ->
                 collection.createPlaylist(name, listOfNotNull(n.track))
                 naming = null
-                say(if (n.track != null) "Плейлист создан, трек добавлен" else "Плейлист создан")
+                say(if (n.track != null) S.playlistCreatedWithTrack else S.playlistCreated)
             },
             onDismiss = { naming = null },
         )
         is Naming.Rename -> NameDialog(
-            title = "Название плейлиста",
+            title = S.rename,
             initial = n.playlist.name,
-            confirm = "Готово",
+            confirm = S.save,
             onConfirm = { name -> collection.renamePlaylist(n.playlist.id, name); naming = null },
             onDismiss = { naming = null },
         )
@@ -414,7 +471,7 @@ private fun AppRoot(
             onDismissRequest = { exitReport = null },
             containerColor = Ink.SurfaceHigh,
             shape = RoundedCornerShape(20.dp),
-            title = { Text("Echo закрылась в прошлый раз", color = Ink.Text, style = MaterialTheme.typography.titleLarge) },
+            title = { Text(S.echoClosed, color = Ink.Text, style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
                     report,
@@ -426,48 +483,16 @@ private fun AppRoot(
                 )
             },
             confirmButton = {
+                // Straight to the report, the crash already in it.
                 androidx.compose.material3.TextButton(onClick = {
-                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Echo", report))
+                    reportCrash = report
                     exitReport = null
-                    say("Скопировано")
-                }) { Text("Скопировать", color = Ink.Text, fontWeight = FontWeight.SemiBold) }
+                    page = Page.Report
+                }) { Text(S.reportProblem, color = Ink.Text, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { exitReport = null }) {
-                    Text("Закрыть", color = Ink.TextSecondary)
-                }
-            },
-        )
-    }
-
-    journal?.let { text ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { journal = null },
-            containerColor = Ink.SurfaceHigh,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text("Журнал", color = Ink.Text, style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Text(
-                    text.ifBlank { "Пока пусто" },
-                    color = Ink.TextSecondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier
-                        .height(360.dp)
-                        .verticalScroll(androidx.compose.foundation.rememberScrollState(Int.MAX_VALUE)),
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Echo", text))
-                    journal = null
-                    say("Скопировано")
-                }) { Text("Скопировать", color = Ink.Text, fontWeight = FontWeight.SemiBold) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { Journal.clear(); journal = null; say("Журнал очищен") }) {
-                    Text("Очистить", color = Ink.TextSecondary)
+                    Text(S.close, color = Ink.TextSecondary)
                 }
             },
         )
@@ -475,12 +500,12 @@ private fun AppRoot(
 
     deleting?.let { playlist ->
         ConfirmDialog(
-            text = "Удалить «${playlist.name}»? Треки останутся в избранном и загрузках",
-            confirm = "Удалить",
+            text = "${S.deleteQuestion(playlist.name)} ${S.tracksStay}",
+            confirm = S.delete,
             onConfirm = {
                 collection.deletePlaylist(playlist.id)
                 deleting = null
-                say("Плейлист удалён")
+                say(S.playlistDeleted)
             },
             onDismiss = { deleting = null },
         )
@@ -505,7 +530,7 @@ private fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
                 .width(width)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color.White.copy(alpha = 0.11f)),
+                .background(Ink.Text.copy(alpha = 0.1f)),
         )
         Row(Modifier.fillMaxSize()) {
             Tab.entries.forEach { t ->

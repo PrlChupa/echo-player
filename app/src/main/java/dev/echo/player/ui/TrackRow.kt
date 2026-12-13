@@ -125,7 +125,7 @@ private val Resting = listOf(0.45f, 1f, 0.7f)
 fun DownloadBadge(entry: DownloadEntry?, size: Dp = 16.dp) {
     when {
         entry == null -> Unit
-        entry.completed -> Icon(AppIcons.DownloadDone, "Скачано", Modifier.size(size), tint = Ink.Text)
+        entry.completed -> Icon(AppIcons.DownloadDone, S.downloadedLabel, Modifier.size(size), tint = Ink.Text)
         entry.inProgress -> if (entry.percent > 0) {
             CircularProgressIndicator(
                 progress = { entry.percent / 100f },
@@ -179,7 +179,7 @@ fun TrackRow(
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color.Black.copy(alpha = 0.55f)),
                     contentAlignment = Alignment.Center,
-                ) { LevelMeter(playing) }
+                ) { LevelMeter(playing, color = Color.White) }
             }
         }
         Column(
@@ -199,11 +199,11 @@ fun TrackRow(
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (favorite) {
-                    Icon(AppIcons.Heart, "В избранном", Modifier.size(12.dp), tint = Ink.TextSecondary)
+                    Icon(AppIcons.Heart, S.inFavorites, Modifier.size(12.dp), tint = Ink.TextSecondary)
                     Spacer(Modifier.width(4.dp))
                 }
                 if (download?.completed == true) {
-                    Icon(AppIcons.DownloadDone, "Скачано", Modifier.size(12.dp), tint = Ink.TextSecondary)
+                    Icon(AppIcons.DownloadDone, S.downloadedLabel, Modifier.size(12.dp), tint = Ink.TextSecondary)
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(
@@ -225,7 +225,7 @@ fun TrackRow(
         if (download?.inProgress == true) DownloadBadge(download, 18.dp)
         Box {
             IconButton(onClick = { menu = true }) {
-                Icon(AppIcons.MoreHorizontal, "Действия", tint = Ink.TextSecondary)
+                Icon(AppIcons.MoreHorizontal, S.trackActions, tint = Ink.TextSecondary)
             }
             TrackMenu(
                 expanded = menu,
@@ -264,17 +264,17 @@ fun TrackMenu(
                 onClick = { onDismiss(); action() },
             )
 
-        item("Играть следующим", AppIcons.Next) { actions.playNext(track) }
-        item("В очередь", AppIcons.Queue) { actions.addToQueue(track) }
-        item("В плейлист", AppIcons.PlaylistAdd) { actions.addToPlaylist(track) }
+        item(S.playNext, AppIcons.Next) { actions.playNext(track) }
+        item(S.addToQueue, AppIcons.Queue) { actions.addToQueue(track) }
+        item(S.addToPlaylist, AppIcons.PlaylistAdd) { actions.addToPlaylist(track) }
         item(
-            if (favorite) "Убрать из избранного" else "В избранное",
+            if (favorite) S.removeFavorite else S.addFavorite,
             if (favorite) AppIcons.Heart else AppIcons.HeartOutline,
         ) { actions.toggleFavorite(track) }
         if (download == null || download.failed) {
-            item("Скачать", AppIcons.Download) { actions.download(track) }
+            item(S.download, AppIcons.Download) { actions.download(track) }
         } else {
-            item(if (download.completed) "Удалить загрузку" else "Отменить загрузку", AppIcons.Close) {
+            item(if (download.completed) S.deleteDownload else S.cancelDownload, AppIcons.Close) {
                 actions.removeDownload(track)
             }
         }
@@ -316,7 +316,7 @@ fun CapsuleButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        val content = if (primary) Ink.Black else Ink.Text
+        val content = if (primary) Ink.Background else Ink.Text
         if (icon != null) {
             Icon(icon, null, Modifier.size(18.dp), tint = content.copy(alpha = if (enabled) 1f else 0.4f))
             Spacer(Modifier.width(8.dp))

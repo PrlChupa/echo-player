@@ -61,7 +61,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
                         results = result.tracks.distinctBy(Track::id),
                         loading = false,
                         canLoadMore = result.hasMore,
-                        error = if (result.tracks.isEmpty()) "Ничего не нашлось" else null,
+                        error = if (result.tracks.isEmpty()) S.nothingFound else null,
                     )
                 }
             } catch (e: Exception) {
@@ -114,9 +114,9 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun describe(e: Exception): String = when (e) {
-        is ReCaptchaException -> "YouTube временно ограничил запросы. Попробуй позже"
-        is org.schabi.newpipe.extractor.search.SearchExtractor.NothingFoundException -> "Ничего не нашлось"
-        is IOException -> "Нет соединения с YouTube"
-        else -> "Ошибка поиска: ${e.message ?: e.javaClass.simpleName}"
+        is ReCaptchaException -> S.youtubeLimited
+        is org.schabi.newpipe.extractor.search.SearchExtractor.NothingFoundException -> S.nothingFound
+        is IOException -> S.noYoutube
+        else -> S.searchError(e.message ?: e.javaClass.simpleName)
     }
 }

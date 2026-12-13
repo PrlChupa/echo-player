@@ -44,7 +44,7 @@ fun LaunchIntro(onDone: () -> Unit) {
         Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = 1f - exit.value }
-            .background(Ink.Black),
+            .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(

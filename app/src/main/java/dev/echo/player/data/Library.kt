@@ -58,7 +58,7 @@ class Library(private val file: File) {
     fun createPlaylist(name: String, tracks: List<Track> = emptyList()): String {
         val playlist = Playlist(
             id = UUID.randomUUID().toString(),
-            name = name.trim().ifEmpty { "Новый плейлист" },
+            name = name.trim().ifEmpty { dev.echo.player.ui.S.newPlaylist },
             tracks = tracks.distinctBy { it.id },
         )
         _playlists.update { listOf(playlist) + it }

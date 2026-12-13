@@ -140,8 +140,8 @@ fun PlayPauseGlyph(s: PlayerUiState, size: Int = 24, tint: Color = Ink.Text) {
     ) { st ->
         when (st) {
             2 -> CircularProgressIndicator(Modifier.size((size * 0.8f).dp), strokeWidth = 2.dp, color = tint)
-            1 -> Icon(AppIcons.Pause, "Пауза", Modifier.size(size.dp), tint = tint)
-            else -> Icon(AppIcons.Play, "Играть", Modifier.size(size.dp), tint = tint)
+            1 -> Icon(AppIcons.Pause, S.pause, Modifier.size(size.dp), tint = tint)
+            else -> Icon(AppIcons.Play, S.play, Modifier.size(size.dp), tint = tint)
         }
     }
 }
@@ -216,7 +216,7 @@ fun MiniPlayer(s: PlayerUiState, vm: PlayerViewModel, sheet: PlayerSheetState, m
                     .size(44.dp)
                     .tappable(pressed = 0.85f, onClick = vm::next),
                 contentAlignment = Alignment.Center,
-            ) { Icon(AppIcons.Next, "Следующий", Modifier.size(26.dp), tint = Ink.Text) }
+            ) { Icon(AppIcons.Next, S.next, Modifier.size(26.dp), tint = Ink.Text) }
         }
         // Progress as a hairline along the bottom edge of the glass.
         Canvas(
@@ -226,9 +226,9 @@ fun MiniPlayer(s: PlayerUiState, vm: PlayerViewModel, sheet: PlayerSheetState, m
                 .padding(horizontal = 22.dp)
                 .height(2.dp),
         ) {
-            drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = CornerRadius(1f))
+            drawRoundRect(Ink.Text.copy(alpha = 0.12f), cornerRadius = CornerRadius(1f))
             drawRoundRect(
-                Color.White.copy(alpha = 0.75f),
+                Ink.Text.copy(alpha = 0.75f),
                 size = Size(size.width * progress, size.height),
                 cornerRadius = CornerRadius(1f),
             )
@@ -272,9 +272,9 @@ private fun Scrubber(
     ) {
         Canvas(Modifier.fillMaxWidth().height(thickness)) {
             val r = CornerRadius(size.height / 2)
-            drawRoundRect(Color.White.copy(alpha = 0.16f), cornerRadius = r)
+            drawRoundRect(Ink.Text.copy(alpha = 0.16f), cornerRadius = r)
             drawRoundRect(
-                Color.White.copy(alpha = if (drag != null) 1f else 0.8f),
+                Ink.Text.copy(alpha = if (drag != null) 1f else 0.8f),
                 topLeft = Offset.Zero,
                 size = Size(size.width * shown, size.height),
                 cornerRadius = r,
@@ -328,7 +328,7 @@ fun FullPlayer(
             .fillMaxSize()
             .graphicsLayer { translationY = sheet.offset.value.coerceIn(0f, 1f) * sheet.heightPx }
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(Ink.Black)
+            .background(Ink.Background)
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { delta -> sheet.dragBy(delta) },
@@ -351,7 +351,7 @@ fun FullPlayer(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.85f)))),
+                .background(Brush.verticalGradient(listOf(Ink.Background.copy(alpha = 0.35f), Ink.Background.copy(alpha = 0.85f)))),
         )
 
         Column(
@@ -367,7 +367,7 @@ fun FullPlayer(
                     .padding(top = 8.dp, bottom = 4.dp)
                     .size(width = 40.dp, height = 5.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.3f))
+                    .background(Ink.Text.copy(alpha = 0.3f))
                     .tappable { sheet.close() },
             )
 
@@ -403,7 +403,7 @@ fun FullPlayer(
                 }) {
                     Icon(
                         if (favorite) AppIcons.Heart else AppIcons.HeartOutline,
-                        if (favorite) "Убрать из избранного" else "В избранное",
+                        if (favorite) S.removeFavorite else S.addFavorite,
                         Modifier
                             .size(26.dp)
                             .graphicsLayer { scaleX = heartScale; scaleY = heartScale },
@@ -440,11 +440,11 @@ fun FullPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RoundControl(onClick = vm::previous, size = 64) {
-                    Icon(AppIcons.Previous, "Предыдущий", Modifier.size(40.dp), tint = Ink.Text)
+                    Icon(AppIcons.Previous, S.previous, Modifier.size(40.dp), tint = Ink.Text)
                 }
                 RoundControl(onClick = vm::togglePlay, size = 84) { PlayPauseGlyph(s, 56) }
                 RoundControl(onClick = vm::next, size = 64) {
-                    Icon(AppIcons.Next, "Следующий", Modifier.size(40.dp), tint = Ink.Text)
+                    Icon(AppIcons.Next, S.next, Modifier.size(40.dp), tint = Ink.Text)
                 }
             }
 
@@ -455,18 +455,18 @@ fun FullPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RoundControl(onClick = vm::toggleShuffle, size = 44) {
-                    Icon(AppIcons.Shuffle, "Перемешать", Modifier.size(22.dp), tint = if (s.shuffle) Ink.Text else Ink.TextMuted)
+                    Icon(AppIcons.Shuffle, S.shuffle, Modifier.size(22.dp), tint = if (s.shuffle) Ink.Text else Ink.TextMuted)
                 }
                 RoundControl(onClick = vm::cycleRepeat, size = 44) {
                     Icon(
                         if (s.repeatMode == Player.REPEAT_MODE_ONE) AppIcons.RepeatOne else AppIcons.Repeat,
-                        "Повтор",
+                        S.repeat,
                         Modifier.size(22.dp),
                         tint = if (s.repeatMode == Player.REPEAT_MODE_OFF) Ink.TextMuted else Ink.Text,
                     )
                 }
                 RoundControl(onClick = { actions.addToPlaylist(Media.track(item)) }, size = 44) {
-                    Icon(AppIcons.PlaylistAdd, "В плейлист", Modifier.size(22.dp), tint = Ink.TextSecondary)
+                    Icon(AppIcons.PlaylistAdd, S.addToPlaylist, Modifier.size(22.dp), tint = Ink.TextSecondary)
                 }
                 RoundControl(size = 44, onClick = {
                     val track = Media.track(item)
@@ -476,13 +476,13 @@ fun FullPlayer(
                     }
                 }) {
                     if (download == null || download.failed) {
-                        Icon(AppIcons.Download, "Скачать", Modifier.size(22.dp), tint = Ink.TextSecondary)
+                        Icon(AppIcons.Download, S.download, Modifier.size(22.dp), tint = Ink.TextSecondary)
                     } else {
                         DownloadBadge(download, 22.dp)
                     }
                 }
                 RoundControl(onClick = { showQueue = true }, size = 44) {
-                    Icon(AppIcons.Queue, "Очередь", Modifier.size(22.dp), tint = Ink.TextSecondary)
+                    Icon(AppIcons.Queue, S.queue, Modifier.size(22.dp), tint = Ink.TextSecondary)
                 }
             }
 
@@ -512,15 +512,15 @@ private fun QueueList(s: PlayerUiState, vm: PlayerViewModel) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = ScreenPadding, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Очередь", style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+                Text(S.queue, style = MaterialTheme.typography.titleLarge, color = Ink.Text)
                 Text(
-                    if (s.waveActive) "Моя волна · подбирается на ходу" else tracksCount(s.queue.size),
+                    if (s.waveActive) S.myWaveOnTheGo else tracksCount(s.queue.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = Ink.TextMuted,
                 )
             }
             Text(
-                "Очистить",
+                S.clear,
                 style = MaterialTheme.typography.titleSmall,
                 color = Ink.TextSecondary,
                 modifier = Modifier
@@ -546,7 +546,7 @@ private fun QueueList(s: PlayerUiState, vm: PlayerViewModel) {
                             Box(
                                 Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f)),
                                 contentAlignment = Alignment.Center,
-                            ) { LevelMeter(s.isPlaying) }
+                            ) { LevelMeter(s.isPlaying, color = Color.White) }
                         }
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -555,7 +555,7 @@ private fun QueueList(s: PlayerUiState, vm: PlayerViewModel) {
                     }
                     if (!current) {
                         Box(Modifier.size(44.dp).tappable(pressed = 0.85f) { vm.remove(i) }, contentAlignment = Alignment.Center) {
-                            Icon(AppIcons.Close, "Убрать из очереди", Modifier.size(18.dp), tint = Ink.TextMuted)
+                            Icon(AppIcons.Close, S.removeFromQueue, Modifier.size(18.dp), tint = Ink.TextMuted)
                         }
                     } else {
                         Spacer(Modifier.width(44.dp))
@@ -577,7 +577,7 @@ private fun Modifier.scrubFocus(scrubbing: Boolean, shape: androidx.compose.ui.g
         .then(if (radius > 0.5.dp) Modifier.blur(radius, androidx.compose.ui.draw.BlurredEdgeTreatment(shape)) else Modifier)
         .drawWithContent {
             drawContent()
-            if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
+            if (dim > 0f) drawRect(Ink.Background.copy(alpha = dim))
         }
 }
 
@@ -613,7 +613,7 @@ private fun ScrubReadout(targetMs: Long?, fromMs: Long, lengthMs: Long) {
             val delta = last - from
             val sign = if (delta >= 0) "+" else "−"
             Text(
-                "$sign${formatTime(kotlin.math.abs(delta))}  ·  из ${formatTime(length)}",
+                "$sign${formatTime(kotlin.math.abs(delta))}  ·  ${S.ofLength(formatTime(length))}",
                 style = MaterialTheme.typography.titleMedium.merge(Figures),
                 color = Ink.TextSecondary,
             )

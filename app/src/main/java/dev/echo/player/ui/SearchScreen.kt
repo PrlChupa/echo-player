@@ -58,7 +58,7 @@ fun SearchScreen(
     val bottom = LocalBottomInset.current
 
     Column(Modifier.fillMaxSize()) {
-        LargeTitle("Поиск")
+        LargeTitle(S.navSearch)
 
         Row(
             Modifier
@@ -73,7 +73,7 @@ fun SearchScreen(
             Icon(AppIcons.Search, null, Modifier.size(20.dp), tint = Ink.TextMuted)
             Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
                 if (s.query.isEmpty()) {
-                    Text("Треки и исполнители", style = MaterialTheme.typography.bodyLarge, color = Ink.TextMuted)
+                    Text(S.searchPlaceholder, style = MaterialTheme.typography.bodyLarge, color = Ink.TextMuted)
                 }
                 BasicTextField(
                     value = s.query,
@@ -95,7 +95,7 @@ fun SearchScreen(
                     Box(
                         Modifier.size(18.dp).clip(RoundedCornerShape(50)).background(Ink.SurfaceHighest),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(AppIcons.Close, "Очистить", Modifier.size(12.dp), tint = Ink.Text) }
+                    ) { Icon(AppIcons.Close, S.clearSearch, Modifier.size(12.dp), tint = Ink.Text) }
                 }
             }
         }
@@ -124,7 +124,7 @@ fun SearchScreen(
                 ) {
                     Text(s.error.orEmpty(), textAlign = TextAlign.Center, color = Ink.TextSecondary)
                     Text(
-                        "Повторить",
+                        S.retry,
                         color = Ink.Text,
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(top = 8.dp).tappable { vm.search() }.padding(12.dp),
@@ -160,7 +160,7 @@ fun SearchScreen(
                 3 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 16.dp)) {
                     item {
                         Text(
-                            "Недавние запросы",
+                            S.recentSearches,
                             style = MaterialTheme.typography.titleMedium,
                             color = Ink.Text,
                             modifier = Modifier.padding(start = ScreenPadding, top = 16.dp, bottom = 4.dp),
@@ -188,13 +188,13 @@ fun SearchScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Box(Modifier.size(48.dp).tappable(pressed = 0.85f) { vm.forget(q) }, contentAlignment = Alignment.Center) {
-                                Icon(AppIcons.Close, "Удалить из истории", Modifier.size(16.dp), tint = Ink.TextMuted)
+                                Icon(AppIcons.Close, S.forgetSearch, Modifier.size(16.dp), tint = Ink.TextMuted)
                             }
                         }
                     }
                 }
 
-                else -> EmptyNote("Найди трек или исполнителя")
+                else -> EmptyNote(S.findHint)
             }
         }
     }

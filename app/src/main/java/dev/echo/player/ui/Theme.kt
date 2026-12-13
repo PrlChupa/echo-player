@@ -10,6 +10,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -27,49 +30,126 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.pow
 
-/** One neutral ramp, true black at the bottom for OLED. The only "accent" is white. */
-object Ink {
-    val Black = Color(0xFF000000)
-    val Raised = Color(0xFF0C0C0D)
-    val Surface = Color(0xFF151516)
-    val SurfaceHigh = Color(0xFF1F1F21)
-    val SurfaceHighest = Color(0xFF2A2A2C)
-    val Hairline = Color(0x17FFFFFF)
+/** Dark (true black, for OLED), light, or whatever the phone uses. */
+enum class ThemeMode { Dark, Light, System }
 
-    val Text = Color(0xFFF5F5F7)
-    val TextSecondary = Color(0xFFA1A1A6)
-    val TextMuted = Color(0xFF6C6C70)
+/** One neutral ramp. The only "accent" is its far end: white on dark, black on light. */
+class Palette(
+    val light: Boolean,
+    val background: Color,
+    val raised: Color,
+    val surface: Color,
+    val surfaceHigh: Color,
+    val surfaceHighest: Color,
+    val hairline: Color,
+    val text: Color,
+    val textSecondary: Color,
+    val textMuted: Color,
+    val error: Color,
+    /** The very end of the ramp: pure white on dark, pure black on light. */
+    val bright: Color,
+    /** What glass is tinted with, and its dense stand-in where nothing blurs. */
+    val glassTint: Color,
+    val glassSolid: Color,
+) {
+    companion object {
+        val Dark = Palette(
+            light = false,
+            background = Color(0xFF000000),
+            raised = Color(0xFF0C0C0D),
+            surface = Color(0xFF151516),
+            surfaceHigh = Color(0xFF1F1F21),
+            surfaceHighest = Color(0xFF2A2A2C),
+            hairline = Color(0x17FFFFFF),
+            text = Color(0xFFF5F5F7),
+            textSecondary = Color(0xFFA1A1A6),
+            textMuted = Color(0xFF6C6C70),
+            error = Color(0xFFE5706A),
+            bright = Color.White,
+            glassTint = Color(0xFF141416).copy(alpha = 0.58f),
+            glassSolid = Color(0xEB121214),
+        )
 
-    val Error = Color(0xFFE5706A)
+        /** Apple's light grey ramp: white paper, slightly grey cards, near-black ink. */
+        val Light = Palette(
+            light = true,
+            background = Color(0xFFFFFFFF),
+            raised = Color(0xFFF5F5F7),
+            surface = Color(0xFFF0F0F2),
+            surfaceHigh = Color(0xFFE8E8ED),
+            surfaceHighest = Color(0xFFDCDCE1),
+            // As clear on white as the dark theme's white line is on black.
+            hairline = Color(0x21000000),
+            text = Color(0xFF1D1D1F),
+            textSecondary = Color(0xFF6E6E73),
+            textMuted = Color(0xFFA1A1A6),
+            error = Color(0xFFD13B30),
+            bright = Color.Black,
+            glassTint = Color(0xFFF5F5F8).copy(alpha = 0.5f),
+            glassSolid = Color(0xF2F0F0F4),
+        )
+    }
 }
 
-private val Colors = darkColorScheme(
-    primary = Ink.Text,
-    onPrimary = Ink.Black,
-    primaryContainer = Ink.SurfaceHigh,
-    onPrimaryContainer = Ink.Text,
-    secondary = Ink.TextSecondary,
-    onSecondary = Ink.Black,
-    secondaryContainer = Ink.SurfaceHigh,
-    onSecondaryContainer = Ink.Text,
-    tertiary = Ink.TextSecondary,
-    background = Ink.Black,
-    onBackground = Ink.Text,
-    surface = Ink.Black,
-    onSurface = Ink.Text,
-    surfaceVariant = Ink.Surface,
-    onSurfaceVariant = Ink.TextSecondary,
-    surfaceContainerLowest = Ink.Black,
-    surfaceContainerLow = Ink.Raised,
-    surfaceContainer = Ink.Surface,
-    surfaceContainerHigh = Ink.SurfaceHigh,
-    surfaceContainerHighest = Ink.SurfaceHighest,
+/**
+ * The colors of the moment. Every value is read from state, so switching the theme redraws
+ * whatever uses them: callers just write `Ink.Text`.
+ */
+object Ink {
+    /** Chosen in settings. */
+    var mode by mutableStateOf(ThemeMode.Dark)
+    /** Whether the phone itself is in light mode; matters for [ThemeMode.System]. */
+    var systemLight by mutableStateOf(false)
+
+    val palette: Palette
+        get() = when (mode) {
+            ThemeMode.Dark -> Palette.Dark
+            ThemeMode.Light -> Palette.Light
+            ThemeMode.System -> if (systemLight) Palette.Light else Palette.Dark
+        }
+
+    val Background get() = palette.background
+    val Raised get() = palette.raised
+    val Surface get() = palette.surface
+    val SurfaceHigh get() = palette.surfaceHigh
+    val SurfaceHighest get() = palette.surfaceHighest
+    val Hairline get() = palette.hairline
+
+    val Text get() = palette.text
+    val TextSecondary get() = palette.textSecondary
+    val TextMuted get() = palette.textMuted
+    val Bright get() = palette.bright
+
+    val Error get() = palette.error
+}
+
+private fun colorsOf(p: Palette) = (if (p.light) lightColorScheme() else darkColorScheme()).copy(
+    primary = p.text,
+    onPrimary = p.background,
+    primaryContainer = p.surfaceHigh,
+    onPrimaryContainer = p.text,
+    secondary = p.textSecondary,
+    onSecondary = p.background,
+    secondaryContainer = p.surfaceHigh,
+    onSecondaryContainer = p.text,
+    tertiary = p.textSecondary,
+    background = p.background,
+    onBackground = p.text,
+    surface = p.background,
+    onSurface = p.text,
+    surfaceVariant = p.surface,
+    onSurfaceVariant = p.textSecondary,
+    surfaceContainerLowest = p.background,
+    surfaceContainerLow = p.raised,
+    surfaceContainer = p.surface,
+    surfaceContainerHigh = p.surfaceHigh,
+    surfaceContainerHighest = p.surfaceHighest,
     surfaceTint = Color.Transparent,
-    outline = Ink.SurfaceHighest,
-    outlineVariant = Ink.Hairline,
-    error = Ink.Error,
-    onError = Ink.Black,
-    scrim = Color(0xCC000000),
+    outline = p.surfaceHighest,
+    outlineVariant = p.hairline,
+    error = p.error,
+    onError = p.background,
+    scrim = if (p.light) Color(0x66000000) else Color(0xCC000000),
 )
 
 private val Type = Typography().let { t ->
@@ -94,7 +174,12 @@ val Figures = TextStyle(fontFeatureSettings = "tnum")
 
 @Composable
 fun EchoTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Colors, typography = Type, content = content)
+    // Follows the phone switching between light and dark while Echo is open.
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    androidx.compose.runtime.SideEffect { Ink.systemLight = !systemDark }
+    val palette = Ink.palette
+    val colors = remember(palette) { colorsOf(palette) }
+    MaterialTheme(colorScheme = colors, typography = Type, content = content)
 }
 
 /**
@@ -157,19 +242,8 @@ fun formatTime(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
-fun formatTotal(seconds: Long): String {
-    val minutes = seconds / 60
-    return if (minutes >= 60) "${minutes / 60} ч ${minutes % 60} мин" else "$minutes мин"
-}
+fun formatTotal(seconds: Long): String = S.duration(seconds / 60)
 
-fun tracksCount(n: Int): String {
-    val word = when {
-        n % 100 in 11..14 -> "треков"
-        n % 10 == 1 -> "трек"
-        n % 10 in 2..4 -> "трека"
-        else -> "треков"
-    }
-    return "$n $word"
-}
+fun tracksCount(n: Int): String = S.tracks(n)
 
 val ScreenPadding: Dp = 20.dp

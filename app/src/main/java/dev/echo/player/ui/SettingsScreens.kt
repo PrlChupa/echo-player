@@ -172,14 +172,36 @@ fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit, cloud: CloudSync? =
         )
 
         SectionTitle(S.language)
+        // One field with the current language; the other twelve only when it's tapped.
+        var choosing by remember { mutableStateOf(false) }
         Group {
-            Language.entries.forEachIndexed { i, language ->
+            Box {
                 SettingRow(
-                    text = language.nativeName,
-                    onClick = { Settings.setLanguage(context, language) },
-                    trailing = if (language == Lang.current) AppIcons.Check else null,
-                    divider = i < Language.entries.lastIndex,
+                    text = Lang.current.nativeName,
+                    onClick = { choosing = true },
+                    trailing = AppIcons.ArrowDown,
+                    divider = false,
                 )
+                androidx.compose.material3.DropdownMenu(
+                    expanded = choosing,
+                    onDismissRequest = { choosing = false },
+                    shape = RoundedCornerShape(14.dp),
+                    containerColor = Ink.SurfaceHigh,
+                    modifier = Modifier.heightIn(max = 360.dp),
+                ) {
+                    Language.entries.forEach { language ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(language.nativeName, color = Ink.Text) },
+                            trailingIcon = if (language == Lang.current) {
+                                { Icon(AppIcons.Check, null, Modifier.size(18.dp), tint = Ink.Text) }
+                            } else null,
+                            onClick = {
+                                choosing = false
+                                Settings.setLanguage(context, language)
+                            },
+                        )
+                    }
+                }
             }
         }
         if (!Settings.languageChosen(context)) Note(S.chooseLanguageHint)

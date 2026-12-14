@@ -119,6 +119,9 @@ class MainActivity : ComponentActivity() {
         val launches = prefs.getInt("launches", 0) + if (savedInstanceState == null) 1 else 0
         if (savedInstanceState == null) prefs.edit().putInt("launches", launches).apply()
         showWaveHint = launches <= WAVE_HINT_LAUNCHES
+        // Opened by the browser coming back from a sign-in. Not again when the screen is only
+        // recreated: the same intent comes back with it, and its code was already used.
+        if (savedInstanceState == null) signInFrom(intent)
         // The last word on "Back": when nothing inside Echo wants it (we're on "Слушать" with the
         // player closed), Echo goes to the background instead of closing its screen, so the
         // player stays connected and the music keeps playing. Handlers added later in Compose
@@ -141,6 +144,17 @@ class MainActivity : ComponentActivity() {
                 AppRoot(showWaveHint = showWaveHint)
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        signInFrom(intent)
+    }
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun signInFrom(intent: android.content.Intent?) {
+        val uri = intent?.dataString ?: return
+        if ((application as EchoApp).login.handle(uri)) Journal.log("вход: вернулись из браузера")
     }
 
     override fun onDestroy() {
@@ -237,12 +251,16 @@ private fun AppRoot(
 
     RequestNotificationPermission()
     val context = androidx.compose.ui.platform.LocalContext.current
+    val app = context.applicationContext as EchoApp
     var exitReport by remember { mutableStateOf(ExitReport.consume(context)) }
     // Pages pushed over everything: settings, and the problem report reached from there.
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     var reportCrash by rememberSaveable { mutableStateOf<String?>(null) }
     var intro by rememberSaveable { mutableStateOf(true) }
     AskToRunUnrestricted(playing = ps.isPlaying)
+    // Back from the browser with a sign-in: its outcome shows in settings, wherever Echo was.
+    val loginStep by app.login.step.collectAsStateWithLifecycle()
+    LaunchedEffect(loginStep) { if (loginStep is dev.echo.player.sync.Login.Step.Finishing) page = Page.Settings }
     LaunchedEffect(ps.current == null) { if (ps.current == null) sheet.close() }
     // "Back" steps out one level at a time, like other music apps: the player closes first,
     // then any other tab returns to "Слушать", and only from there Echo goes to the background
@@ -406,7 +424,12 @@ private fun AppRoot(
                 label = "page",
             ) { shown ->
                 when (shown) {
-                    Page.Settings -> SettingsScreen(onBack = { page = null }, onReport = { reportCrash = null; page = Page.Report })
+                    Page.Settings -> SettingsScreen(
+                        onBack = { page = null },
+                        onReport = { reportCrash = null; page = Page.Report },
+                        cloud = app.cloud,
+                        login = app.login,
+                    )
                     Page.Report -> ReportScreen(
                         // Opened from the crash window or the footer, it goes back to where it came from.
                         onBack = { page = if (reportCrash != null) null else Page.Settings },

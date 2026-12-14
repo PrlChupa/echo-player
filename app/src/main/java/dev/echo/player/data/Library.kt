@@ -207,28 +207,33 @@ class Library(
         save()
     }
 
+    /** Favorites, playlists and the times of their changes, as they are now: what a sync sends. */
+    fun snapshot(): LibraryDoc = synchronized(lock) { LibraryDoc(_favorites.value, _playlists.value, marks) }
+
+    /**
+     * Replaces favorites and playlists with [doc] (a merge with another device's library), unless
+     * something changed here since [basedOn] was taken: then returns false, and the merge is redone.
+     */
+    fun adopt(doc: LibraryDoc, basedOn: LibraryDoc): Boolean {
+        synchronized(lock) {
+            if (LibraryDoc(_favorites.value, _playlists.value, marks) != basedOn) return false
+            if (doc == basedOn) return true
+            _favorites.value = doc.favorites
+            _playlists.value = doc.playlists
+            marks = doc.marks
+        }
+        save()
+        return true
+    }
+
     private fun load() {
         if (!file.exists()) return
         runCatching {
             val root = JSONObject(file.readText())
-            val favorites = root.optJSONArray("favorites") ?: JSONArray()
-            val favoriteObjects = List(favorites.length()) { favorites.getJSONObject(it) }
-            _favorites.value = favoriteObjects.map { it.toTrack() }
-            val playlists = root.optJSONArray("playlists") ?: JSONArray()
-            _playlists.value = List(playlists.length()) { i ->
-                val o = playlists.getJSONObject(i)
-                val tracks = o.optJSONArray("tracks") ?: JSONArray()
-                val createdAt = o.optLong("createdAt")
-                Playlist(
-                    id = o.getString("id"),
-                    name = o.optString("name"),
-                    tracks = List(tracks.length()) { tracks.getJSONObject(it).toTrack() },
-                    createdAt = createdAt,
-                    // Files from before sync have no change times: the playlist is as old as it is.
-                    nameUpdatedAt = o.optLong("nameUpdatedAt", createdAt),
-                    tracksUpdatedAt = o.optLong("tracksUpdatedAt", createdAt),
-                )
-            }
+            val doc = LibraryDoc.fromJson(root).pruned(keepSince = clock() - LibraryDoc.REMOVALS_KEPT_MS)
+            _favorites.value = doc.favorites
+            _playlists.value = doc.playlists
+            marks = doc.marks
             val stats = root.optJSONArray("stats") ?: JSONArray()
             _stats.value = List(stats.length()) { i ->
                 val o = stats.getJSONObject(i)
@@ -239,14 +244,6 @@ class Library(
                     lastPlayed = o.optLong("lastPlayed"),
                 )
             }.associateBy { it.track.id }
-            // Removals are remembered for a year: long enough for any device to come back online and learn of them.
-            val keepSince = clock() - TOMBSTONE_TTL_MS
-            marks = SyncMarks(
-                favoriteAddedAt = favoriteObjects.associate { it.getString("id") to it.optLong("addedAt") },
-                favoritesOrderUpdatedAt = root.optLong("favoritesOrderUpdatedAt"),
-                removedFavorites = root.optJSONArray("removedFavorites").readTimes().filterValues { it >= keepSince },
-                removedPlaylists = root.optJSONArray("removedPlaylists").readTimes().filterValues { it >= keepSince },
-            )
         }
     }
 
@@ -281,24 +278,9 @@ class Library(
 
     @Synchronized
     private fun write() {
-        val root = JSONObject()
-        val m: SyncMarks
+        val root: JSONObject
         synchronized(lock) {
-            m = marks
-            root.put("version", FORMAT_VERSION)
-            root.put("favorites", JSONArray(_favorites.value.map {
-                it.toJson().put("addedAt", m.favoriteAddedAt[it.id] ?: 0)
-            }))
-            root.put("favoritesOrderUpdatedAt", m.favoritesOrderUpdatedAt)
-            root.put("playlists", JSONArray(_playlists.value.map { p ->
-                JSONObject()
-                    .put("id", p.id)
-                    .put("name", p.name)
-                    .put("createdAt", p.createdAt)
-                    .put("nameUpdatedAt", p.nameUpdatedAt)
-                    .put("tracksUpdatedAt", p.tracksUpdatedAt)
-                    .put("tracks", JSONArray(p.tracks.map { it.toJson() }))
-            }))
+            root = snapshot().toJson()
             root.put("stats", JSONArray(_stats.value.values.map {
                 JSONObject()
                     .put("track", it.track.toJson())
@@ -307,8 +289,6 @@ class Library(
                     .put("lastPlayed", it.lastPlayed)
             }))
         }
-        root.put("removedFavorites", m.removedFavorites.toJson())
-        root.put("removedPlaylists", m.removedPlaylists.toJson())
         file.absoluteFile.parentFile.mkdirs()
         val tmp = File(file.absoluteFile.parentFile, file.name + ".tmp")
         tmp.writeText(root.toString())
@@ -318,15 +298,6 @@ class Library(
 
     private companion object {
         const val MAX_STATS = 3000
-        const val FORMAT_VERSION = 2
-        const val TOMBSTONE_TTL_MS = 365L * 24 * 60 * 60 * 1000
-
-        fun Map<String, Long>.toJson() = JSONArray(map { (id, at) -> JSONObject().put("id", id).put("at", at) })
-
-        fun JSONArray?.readTimes(): Map<String, Long> {
-            if (this == null) return emptyMap()
-            return List(length()) { getJSONObject(it) }.associate { it.getString("id") to it.optLong("at") }
-        }
     }
 }
 

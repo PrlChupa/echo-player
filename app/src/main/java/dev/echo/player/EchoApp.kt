@@ -15,6 +15,15 @@ import dev.echo.player.data.YouTube
 import dev.echo.player.playback.ChunkedDataSource
 import dev.echo.player.playback.Downloads
 import dev.echo.player.playback.Media
+import dev.echo.player.sync.CloudSync
+import dev.echo.player.sync.Login
+import dev.echo.player.sync.PendingLogin
+import dev.echo.player.sync.SessionFile
+import dev.echo.player.sync.Supabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
@@ -58,6 +67,36 @@ class EchoApp : Application() {
     val wave by lazy { Wave(library) }
     val downloads by lazy { Downloads(this, streamSource) }
 
+    /** Lives as long as the process: sync keeps going whether the screen is open or not. */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val supabase by lazy { Supabase(http) }
+
+    /** Optional account: signed in, favorites and playlists follow the listener between devices. */
+    val cloud by lazy {
+        CloudSync(library, supabase, SessionFile(File(filesDir, "account.json")), appScope).apply {
+            onError = { Journal.log("синхронизация: не удалась: ${it.javaClass.simpleName}: ${it.message}") }
+        }
+    }
+
+    val login by lazy {
+        val prefs = getSharedPreferences("echo", MODE_PRIVATE)
+        val pending = object : PendingLogin {
+            override var verifier: String?
+                get() = prefs.getString("loginVerifier", null)
+                set(value) { prefs.edit().putString("loginVerifier", value).commit() }
+        }
+        Login(cloud, supabase, appScope, pending, browse = { url ->
+            runCatching {
+                startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.onFailure { Journal.log("вход: не открылся браузер: $it") }
+        }).apply {
+            onError = { Journal.log("вход: не удался: ${it.javaClass.simpleName}: ${it.message}") }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Journal.init(this)
@@ -65,5 +104,8 @@ class EchoApp : Application() {
         Journal.log("процесс запущен, версия ${packageManager.getPackageInfo(packageName, 0).versionName}")
         ExitReport.install(this)
         YouTube.init(OkHttpDownloader(http))
+        // Off the main thread: the library and the saved sign-in are read from disk. Signed out,
+        // this costs nothing and the library just lives on this phone.
+        appScope.launch { cloud.start() }
     }
 }

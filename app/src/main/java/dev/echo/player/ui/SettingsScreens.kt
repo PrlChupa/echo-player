@@ -27,7 +27,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,19 +39,27 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.echo.player.Diagnostics
@@ -58,6 +70,10 @@ import dev.echo.player.reportBody
 import dev.echo.player.reportTitle
 import dev.echo.player.telegramText
 import dev.echo.player.telegramUrl
+import dev.echo.player.sync.Account
+import dev.echo.player.sync.CloudSync
+import dev.echo.player.sync.Login
+import kotlinx.coroutines.launch
 
 /** The settings button in the header of "Listen": three mixer faders, the way a music app says "settings". */
 @Composable
@@ -140,13 +156,19 @@ private fun Note(text: String) {
     )
 }
 
+/** Settings: the account, the theme, the language, help, and which Echo this is. */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit, cloud: CloudSync? = null, login: Login? = null) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     }
     Page(title = S.settings, back = S.listen, onBack = onBack) {
+        if (cloud != null && login != null) {
+            SectionTitle(S.account)
+            AccountSection(cloud, login)
+        }
+
         SectionTitle(S.theme)
         Segmented(
             options = listOf(S.themeDark, S.themeLight, S.themeSystem),
@@ -312,3 +334,117 @@ fun ReportScreen(onBack: () -> Unit, playerError: String?, crash: String?, say: 
         }
     }
 }
+
+/**
+ * Optional sign-in. Signed out: two ways in, GitHub or a link by mail. Signed in: who, how the
+ * sync is going, and a way out (the library stays on the phone either way).
+ */
+@Composable
+private fun AccountSection(cloud: CloudSync, login: Login) {
+    val account by cloud.account.collectAsState()
+    val step by login.step.collectAsState()
+    val scope = rememberCoroutineScope()
+    var askEmail by rememberSaveable { mutableStateOf(false) }
+    when (val a = account) {
+        is Account.SignedIn -> {
+            Group {
+                // Who it is stays on this screen only: never in the journal or a report.
+                SettingRow(a.email ?: S.signedIn, onClick = {}, trailing = null)
+                SettingRow(S.syncNow, onClick = { if (!a.syncing) scope.launch { cloud.syncNow() } }, trailing = null)
+                SettingRow(S.signOut, onClick = { login.cancel(); scope.launch { cloud.signOut() } }, trailing = null, divider = false)
+            }
+            Note(
+                when {
+                    a.syncing -> S.syncing
+                    a.failed -> S.syncFailed
+                    a.syncedAt != null -> S.syncedAt(clockTime(a.syncedAt))
+                    else -> S.syncWaiting
+                },
+            )
+        }
+        is Account.SignedOut -> {
+            when (val s = step) {
+                is Login.Step.InBrowser, is Login.Step.LinkSent, is Login.Step.Finishing -> Group {
+                    Text(
+                        when (s) {
+                            is Login.Step.LinkSent -> S.linkSent(s.email)
+                            is Login.Step.Finishing -> S.signingIn
+                            else -> S.finishInBrowser
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Ink.TextSecondary,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                    if (s !is Login.Step.Finishing) {
+                        HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = Ink.Hairline)
+                        SettingRow(S.cancel, onClick = login::cancel, trailing = null, divider = false)
+                    }
+                }
+                else -> Group {
+                    SettingRow(S.signInGitHub, onClick = login::withGitHub)
+                    SettingRow(S.signInEmail, onClick = { askEmail = true }, divider = false)
+                }
+            }
+            Note(
+                when {
+                    step is Login.Step.Failed -> S.loginFailed((step as Login.Step.Failed).reason)
+                    a.expired -> S.accountExpired
+                    else -> S.accountHint
+                },
+            )
+        }
+    }
+    if (askEmail) {
+        EmailDialog(
+            onSend = { email -> askEmail = false; login.withEmail(email) },
+            onDismiss = { askEmail = false },
+        )
+    }
+}
+
+/** Asks for the address the sign-in link goes to. */
+@Composable
+private fun EmailDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
+    var email by rememberSaveable { mutableStateOf("") }
+    val valid = email.contains('@')
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Ink.SurfaceHigh,
+        shape = RoundedCornerShape(20.dp),
+        title = { Text(S.signInEmail, color = Ink.Text, style = MaterialTheme.typography.titleLarge) },
+        text = {
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it.trim() },
+                singleLine = true,
+                placeholder = { Text(S.emailPlaceholder, color = Ink.TextMuted) },
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Ink.TextSecondary,
+                    unfocusedBorderColor = Ink.SurfaceHighest,
+                    cursorColor = Ink.Text,
+                    focusedTextColor = Ink.Text,
+                    unfocusedTextColor = Ink.Text,
+                ),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { if (valid) onSend(email) }),
+                modifier = Modifier.focusRequester(focus),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSend(email) }, enabled = valid) {
+                Text(S.sendLink, color = if (valid) Ink.Text else Ink.TextMuted, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(S.cancel, color = Ink.TextSecondary) }
+        },
+    )
+}
+
+/** "21:40": the time of day, as the phone shows it. */
+private fun clockTime(millis: Long): String =
+    java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+        .format(java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()))

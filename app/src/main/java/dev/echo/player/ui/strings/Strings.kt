@@ -120,4 +120,24 @@ abstract class Strings {
     abstract val chooseLanguageHint: String
     abstract fun downloadingN(n: Int): String
     abstract fun duration(minutes: Long): String
+    abstract val account: String
+    abstract val accountHint: String
+    abstract val accountExpired: String
+    abstract val signInGitHub: String
+    abstract val signInEmail: String
+    abstract val emailPlaceholder: String
+    abstract val sendLink: String
+    abstract val finishInBrowser: String
+    abstract val signingIn: String
+    abstract val noConnection: String
+    abstract val syncNow: String
+    abstract val signOut: String
+    abstract val syncing: String
+    abstract val syncWaiting: String
+    abstract val syncFailed: String
+    abstract val signedIn: String
+    abstract val loginStale: String
+    abstract fun linkSent(email: String): String
+    abstract fun loginFailed(reason: String): String
+    abstract fun syncedAt(time: String): String
 }

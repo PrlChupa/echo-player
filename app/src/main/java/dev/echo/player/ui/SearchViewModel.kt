@@ -9,6 +9,7 @@ import dev.echo.player.data.Track
 import dev.echo.player.data.YouTube
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +27,42 @@ data class SearchUiState(
     val canLoadMore: Boolean = false,
     val error: String? = null,
     val history: List<String> = emptyList(),
-)
+    /** The query whose results are on screen; while the text differs, suggestions show instead. */
+    val searched: String? = null,
+    /** Completions of what is being typed: past searches that fit first, then YouTube's. */
+    val suggestions: List<Suggestion> = emptyList(),
+) {
+    val suggesting: Boolean get() = query.isNotBlank() && query.trim() != searched
+}
+
+/** One line under the field while typing; [mine] marks a past search of this user's. */
+data class Suggestion(val text: String, val mine: Boolean)
+
+/** How past searches and YouTube's completions are put together; kept pure for tests. */
+internal object Suggestions {
+    const val MAX_MINE = 3
+    const val MAX = 8
+
+    /** Past searches that start like [q], newest first, without [q] itself. */
+    fun mine(history: List<String>, q: String): List<String> =
+        history.filter { it.startsWith(q, ignoreCase = true) && !it.equals(q, ignoreCase = true) }.take(MAX_MINE)
+
+    /**
+     * What shows the moment a letter is typed, before YouTube answers: the fitting past searches,
+     * then whatever of the previous YouTube list still fits, so nothing stale lingers.
+     */
+    fun instant(mine: List<String>, previous: List<Suggestion>, q: String): List<Suggestion> =
+        mine.map { Suggestion(it, mine = true) } +
+            previous.filter { !it.mine && it.text.startsWith(q, ignoreCase = true) && it.text !in mine }
+
+    /** Past searches first, then YouTube's without repeats of them or of the typed text. */
+    fun merge(mine: List<String>, theirs: List<String>, q: String): List<Suggestion> {
+        val lower = mine.map { it.lowercase() }.toSet()
+        return (mine.map { Suggestion(it, mine = true) } +
+            theirs.filter { it.lowercase() !in lower && !it.equals(q, ignoreCase = true) }.map { Suggestion(it, mine = false) })
+            .take(MAX)
+    }
+}
 
 class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -36,22 +72,58 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
     private var page: SearchPage? = null
     private var job: Job? = null
+    private var suggestJob: Job? = null
 
-    fun onQueryChange(query: String) = _state.update { it.copy(query = query) }
+    /** Every keystroke: the text changes at once, suggestions follow a moment later. */
+    fun onQueryChange(query: String) {
+        if (query == _state.value.query) return
+        suggestJob?.cancel()
+        val q = query.trim()
+        if (q.isEmpty()) {
+            _state.update { it.copy(query = query, suggestions = emptyList()) }
+            return
+        }
+        // Past searches answer instantly; YouTube's list replaces the rest when it arrives.
+        val mine = Suggestions.mine(_state.value.history, q)
+        _state.update { it.copy(query = query, suggestions = Suggestions.instant(mine, it.suggestions, q)) }
+        suggestJob = viewModelScope.launch {
+            // Fast typists don't need a request for every letter; a short pause is enough.
+            delay(SUGGEST_PAUSE_MS)
+            val theirs = try {
+                withContext(Dispatchers.IO) { YouTube.suggestions(q) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                return@launch // No network: keep whatever is shown.
+            }
+            _state.update { it.copy(suggestions = Suggestions.merge(mine, theirs, q)) }
+        }
+    }
 
     fun clear() {
         job?.cancel()
+        suggestJob?.cancel()
         page = null
-        _state.update { it.copy(query = "", results = emptyList(), loading = false, error = null, canLoadMore = false) }
+        _state.update {
+            it.copy(
+                query = "", results = emptyList(), loading = false, error = null, canLoadMore = false,
+                searched = null, suggestions = emptyList(),
+            )
+        }
     }
 
     fun search(query: String = _state.value.query) {
         val q = query.trim()
         if (q.isEmpty()) return
         job?.cancel()
+        suggestJob?.cancel()
         page = null
         remember(q)
-        _state.update { it.copy(query = q, results = emptyList(), loading = true, error = null, canLoadMore = false) }
+        _state.update {
+            it.copy(
+                query = q, results = emptyList(), loading = true, error = null, canLoadMore = false,
+                searched = q, suggestions = emptyList(),
+            )
+        }
         job = viewModelScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { YouTube.search(q) }
@@ -118,5 +190,9 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
         is org.schabi.newpipe.extractor.search.SearchExtractor.NothingFoundException -> S.nothingFound
         is IOException -> S.noYoutube
         else -> S.searchError(e.message ?: e.javaClass.simpleName)
+    }
+
+    private companion object {
+        const val SUGGEST_PAUSE_MS = 120L
     }
 }

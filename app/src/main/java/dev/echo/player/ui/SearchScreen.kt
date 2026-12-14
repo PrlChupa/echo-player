@@ -29,13 +29,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -102,6 +106,8 @@ fun SearchScreen(
 
         val mode = when {
             s.loading -> 0
+            // While typing, completions take over; until any arrive, what was there stays.
+            s.suggesting && s.suggestions.isNotEmpty() -> 5
             s.results.isEmpty() && s.error != null -> 1
             s.results.isNotEmpty() -> 2
             s.history.isNotEmpty() -> 3
@@ -194,8 +200,56 @@ fun SearchScreen(
                     }
                 }
 
+                5 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = bottom + 16.dp)) {
+                    items(s.suggestions, key = { "${it.mine}:${it.text}" }) { suggestion ->
+                        SuggestionRow(suggestion, s.query.trim(), Modifier.animateItem()) {
+                            keyboard?.hide()
+                            focus.clearFocus()
+                            vm.search(suggestion.text)
+                        }
+                    }
+                }
+
                 else -> EmptyNote(S.findHint)
             }
         }
+    }
+}
+
+/**
+ * A completion, laid out like a recent search. The part already typed stays quiet and what it
+ * adds is bright, so the eye goes straight to the difference ("bl" → bl**inding lights**).
+ */
+@Composable
+private fun SuggestionRow(s: Suggestion, typed: String, modifier: Modifier, onClick: () -> Unit) {
+    val quiet = Ink.TextMuted
+    val text = remember(s.text, typed, quiet) {
+        buildAnnotatedString {
+            if (typed.isNotEmpty() && s.text.startsWith(typed, ignoreCase = true)) {
+                withStyle(SpanStyle(color = quiet)) { append(s.text.substring(0, typed.length)) }
+                append(s.text.substring(typed.length))
+            } else {
+                append(s.text)
+            }
+        }
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .tappable(pressed = 0.98f, onClick = onClick)
+            .padding(start = ScreenPadding, end = ScreenPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Past searches keep the clock of the recent list; YouTube's own get the magnifier.
+        Icon(if (s.mine) AppIcons.History else AppIcons.Search, null, Modifier.size(18.dp), tint = Ink.TextMuted)
+        Text(
+            text,
+            Modifier.weight(1f).padding(start = 12.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Ink.Text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

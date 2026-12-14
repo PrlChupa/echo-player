@@ -16,6 +16,7 @@ import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -77,6 +78,59 @@ object YouTube {
         extractor.fetchPage()
         val page = extractor.initialPage
         return SearchPage(page.items.mapNotNull(::toTrack), extractor, page.nextPage)
+    }
+
+    /**
+     * What people search for that starts like [query], letter by letter ("blinding" → "the weeknd
+     * blinding lights", "blinding lights slowed"…). YouTube Music's list comes first: it knows
+     * songs and artists. Where it has nothing (rare words), YouTube's general list fills in.
+     * Light and quick, fine to ask on every keystroke.
+     */
+    fun suggestions(query: String): List<String> {
+        if (query.isBlank()) return emptyList()
+        val music = runCatching { musicSuggestions(query) }.getOrDefault(emptyList())
+        val all = music.ifEmpty { service.suggestionExtractor.suggestionList(query) }
+        return all.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+    }
+
+    private const val MUSIC_SUGGEST_URL =
+        "https://music.youtube.com/youtubei/v1/music/get_search_suggestions?prettyPrint=false"
+    private const val MUSIC_CLIENT_VERSION = "1.20251208.03.00"
+
+    private fun musicSuggestions(query: String): List<String> {
+        val localization = NewPipe.getPreferredLocalization()
+        val country = NewPipe.getPreferredContentCountry()
+        val body = JSONObject()
+            .put("context", JSONObject().put("client", JSONObject()
+                .put("clientName", "WEB_REMIX")
+                .put("clientVersion", MUSIC_CLIENT_VERSION)
+                .put("hl", localization.languageCode)
+                .put("gl", country.countryCode)))
+            .put("input", query)
+        val headers = mapOf(
+            "Content-Type" to listOf("application/json"),
+            "Origin" to listOf("https://music.youtube.com"),
+            "Referer" to listOf("https://music.youtube.com/"),
+        )
+        val response = NewPipe.getDownloader().post(MUSIC_SUGGEST_URL, headers, body.toString().toByteArray(), localization)
+        if (response.responseCode() != 200) return emptyList()
+        return parseMusicSuggestions(response.responseBody())
+    }
+
+    /** The text of every plain suggestion in YouTube Music's answer, in its order. */
+    internal fun parseMusicSuggestions(json: String): List<String> {
+        val sections = JSONObject(json).optJSONArray("contents") ?: return emptyList()
+        val out = mutableListOf<String>()
+        for (i in 0 until sections.length()) {
+            val items = sections.optJSONObject(i)?.optJSONObject("searchSuggestionsSectionRenderer")
+                ?.optJSONArray("contents") ?: continue
+            for (j in 0 until items.length()) {
+                val runs = items.optJSONObject(j)?.optJSONObject("searchSuggestionRenderer")
+                    ?.optJSONObject("suggestion")?.optJSONArray("runs") ?: continue
+                out += (0 until runs.length()).joinToString("") { runs.optJSONObject(it)?.optString("text").orEmpty() }
+            }
+        }
+        return out
     }
 
     fun more(previous: SearchPage): SearchPage {

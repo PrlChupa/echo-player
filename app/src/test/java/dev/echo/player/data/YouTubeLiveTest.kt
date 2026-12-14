@@ -30,6 +30,30 @@ class YouTubeLiveTest {
         assertEquals("Get Lucky (feat. Pharrell)", YouTube.cleanTitle("Get Lucky (feat. Pharrell) [Official Audio]"))
     }
 
+    @Test
+    fun suggestsAsYouType() {
+        val one = YouTube.suggestions("b")
+        val more = YouTube.suggestions("blinding l")
+        println("b → $one")
+        println("blinding l → $more")
+        assertTrue(one.size >= 3)
+        assertTrue(more.any { it.contains("blinding lights", ignoreCase = true) })
+        // YouTube Music knows little of a rare word; YouTube's general list still answers.
+        println("фенибут → ${YouTube.suggestions("фенибут")}")
+        assertTrue(YouTube.suggestions("  ").isEmpty())
+    }
+
+    @Test
+    fun readsYouTubeMusicSuggestions() {
+        val json = """{"contents":[{"searchSuggestionsSectionRenderer":{"contents":[
+            {"searchSuggestionRenderer":{"suggestion":{"runs":[{"text":"the weeknd "},{"text":"blinding lights","bold":true}]}}},
+            {"historySuggestionRenderer":{}},
+            {"searchSuggestionRenderer":{"suggestion":{"runs":[{"text":"blinding lights slowed"}]}}}
+        ]}}]}"""
+        assertEquals(listOf("the weeknd blinding lights", "blinding lights slowed"), YouTube.parseMusicSuggestions(json))
+        assertEquals(emptyList<String>(), YouTube.parseMusicSuggestions("""{"responseContext":{}}"""))
+    }
+
     /** YouTube puts a "may be inappropriate" warning over some searches; the results are still there. */
     @Test
     fun searchesPastYouTubesContentWarning() {

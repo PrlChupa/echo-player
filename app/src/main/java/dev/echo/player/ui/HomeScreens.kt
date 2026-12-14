@@ -37,19 +37,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,8 +63,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -834,8 +825,10 @@ private fun PlaylistScreen(
 
 // ---------------------------------------------------------------- Sheets and dialogs
 
-/** Picks a playlist for [track], or starts a new one with it. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Picks a playlist for [track], or starts a new one with it. A glass sheet at the bottom rather
+ * than a centered card: the list can be long, and the thumb is already down there.
+ */
 @Composable
 fun PlaylistPicker(
     track: Track,
@@ -844,48 +837,27 @@ fun PlaylistPicker(
     onCreate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Ink.Surface,
-        scrimColor = Color.Black.copy(alpha = 0.5f),
-    ) {
-        Column(Modifier.padding(bottom = 24.dp)) {
-            Text(
-                S.addToPlaylist,
-                style = MaterialTheme.typography.titleLarge,
-                color = Ink.Text,
-                modifier = Modifier.padding(horizontal = ScreenPadding),
-            )
-            Text(
-                track.title,
-                style = MaterialTheme.typography.bodySmall,
-                color = Ink.TextMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = ScreenPadding),
-            )
-            Spacer(Modifier.height(12.dp))
-            PickerRow(onClick = onCreate) {
-                Box(
-                    Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).border(0.75.dp, Ink.SurfaceHighest, RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(AppIcons.Add, null, tint = Ink.Text) }
-                Text(S.newPlaylist, color = Ink.Text, modifier = Modifier.padding(start = 12.dp))
-            }
-            LazyColumn {
-                items(playlists, key = { it.id }) { playlist ->
-                    val has = playlist.tracks.any { it.id == track.id }
-                    PickerRow(onClick = { onPick(playlist) }) {
-                        PlaylistCover(playlist, 48.dp)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(playlist.name, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                if (has) S.alreadyHere else tracksCount(playlist.tracks.size),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Ink.TextMuted,
-                            )
-                        }
+    EchoDialog(title = S.addToPlaylist, subtitle = track.title, onDismiss = onDismiss, sheet = true) {
+        PickerRow(onClick = onCreate) {
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).border(0.75.dp, Ink.TextMuted.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(AppIcons.Add, null, tint = Ink.Text) }
+            Text(S.newPlaylist, color = Ink.Text, modifier = Modifier.padding(start = 12.dp))
+        }
+        // Takes what height the sheet has left, and scrolls past that.
+        LazyColumn(Modifier.weight(1f, fill = false)) {
+            items(playlists, key = { it.id }) { playlist ->
+                val has = playlist.tracks.any { it.id == track.id }
+                PickerRow(onClick = { onPick(playlist) }) {
+                    PlaylistCover(playlist, 48.dp)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(playlist.name, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (has) S.alreadyHere else tracksCount(playlist.tracks.size),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Ink.TextMuted,
+                        )
                     }
                 }
             }
@@ -899,7 +871,7 @@ private fun PickerRow(onClick: () -> Unit, content: @Composable () -> Unit) {
         Modifier
             .fillMaxWidth()
             .tappable(pressed = 0.98f, onClick = onClick)
-            .padding(horizontal = ScreenPadding, vertical = 6.dp),
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }
 }
@@ -913,50 +885,38 @@ fun NameDialog(
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf(initial) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Ink.SurfaceHigh,
-        shape = RoundedCornerShape(20.dp),
-        title = { Text(title, color = Ink.Text, style = MaterialTheme.typography.titleLarge) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                singleLine = true,
-                placeholder = { Text(S.playlistName, color = Ink.TextMuted) },
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Ink.TextSecondary,
-                    unfocusedBorderColor = Ink.SurfaceHighest,
-                    cursorColor = Ink.Text,
-                    focusedTextColor = Ink.Text,
-                    unfocusedTextColor = Ink.Text,
-                ),
-                modifier = Modifier.focusRequester(focus),
-            )
+    val submit = { if (name.isNotBlank()) onConfirm(name) }
+    EchoDialog(
+        title = title,
+        onDismiss = onDismiss,
+        buttons = {
+            CancelButton(onDismiss)
+            CapsuleButton(confirm, null, primary = true, enabled = name.isNotBlank(), onClick = submit)
         },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) {
-                Text(confirm, color = if (name.isNotBlank()) Ink.Text else Ink.TextMuted, fontWeight = FontWeight.SemiBold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(S.cancel, color = Ink.TextSecondary) }
-        },
-    )
+    ) {
+        DialogField(value = name, onValueChange = { name = it }, placeholder = S.playlistName, onSubmit = submit)
+    }
 }
 
+/** Asks before something that can't be taken back; [danger] makes the confirming capsule red. */
 @Composable
-fun ConfirmDialog(text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Ink.SurfaceHigh,
-        shape = RoundedCornerShape(20.dp),
-        text = { Text(text, color = Ink.Text, style = MaterialTheme.typography.bodyLarge) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = Ink.Error, fontWeight = FontWeight.SemiBold) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(S.cancel, color = Ink.TextSecondary) } },
-    )
+fun ConfirmDialog(
+    title: String,
+    text: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    danger: Boolean = false,
+) {
+    EchoDialog(
+        title = title,
+        onDismiss = onDismiss,
+        buttons = {
+            CancelButton(onDismiss)
+            CapsuleButton(confirm, null, primary = true, danger = danger, onClick = onConfirm)
+        },
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
+    }
 }
 

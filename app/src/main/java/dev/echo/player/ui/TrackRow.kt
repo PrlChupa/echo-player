@@ -304,19 +304,22 @@ fun CapsuleButton(
     primary: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** A primary button for something that can't be undone, like deleting: red instead of white. */
+    danger: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val red = primary && danger
     Row(
         modifier
             .tappable(pressed = 0.95f, onClick = { if (enabled) onClick() })
             .clip(RoundedCornerShape(50))
-            .background(if (primary) Ink.Text else Ink.SurfaceHigh)
+            .background(if (red) Ink.Error else if (primary) Ink.Text else Ink.SurfaceHigh)
             .padding(horizontal = 20.dp)
             .height(44.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        val content = if (primary) Ink.Background else Ink.Text
+        val content = if (red) Color.White else if (primary) Ink.Background else Ink.Text
         if (icon != null) {
             Icon(icon, null, Modifier.size(18.dp), tint = content.copy(alpha = if (enabled) 1f else 0.4f))
             Spacer(Modifier.width(8.dp))

@@ -27,11 +27,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +36,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,8 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -407,41 +401,23 @@ private fun AccountSection(cloud: CloudSync, login: Login) {
 private fun EmailDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
     val valid = email.contains('@')
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Ink.SurfaceHigh,
-        shape = RoundedCornerShape(20.dp),
-        title = { Text(S.signInEmail, color = Ink.Text, style = MaterialTheme.typography.titleLarge) },
-        text = {
-            OutlinedTextField(
-                value = email,
-                onValueChange = { email = it.trim() },
-                singleLine = true,
-                placeholder = { Text(S.emailPlaceholder, color = Ink.TextMuted) },
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Ink.TextSecondary,
-                    unfocusedBorderColor = Ink.SurfaceHighest,
-                    cursorColor = Ink.Text,
-                    focusedTextColor = Ink.Text,
-                    unfocusedTextColor = Ink.Text,
-                ),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { if (valid) onSend(email) }),
-                modifier = Modifier.focusRequester(focus),
-            )
+    val send = { if (valid) onSend(email) }
+    EchoDialog(
+        title = S.signInEmail,
+        onDismiss = onDismiss,
+        buttons = {
+            CancelButton(onDismiss)
+            CapsuleButton(S.sendLink, null, primary = true, enabled = valid, onClick = send)
         },
-        confirmButton = {
-            TextButton(onClick = { onSend(email) }, enabled = valid) {
-                Text(S.sendLink, color = if (valid) Ink.Text else Ink.TextMuted, fontWeight = FontWeight.SemiBold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(S.cancel, color = Ink.TextSecondary) }
-        },
-    )
+    ) {
+        DialogField(
+            value = email,
+            onValueChange = { email = it.trim() },
+            placeholder = S.emailPlaceholder,
+            onSubmit = send,
+            keyboard = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
+        )
+    }
 }
 
 /** "21:40": the time of day, as the phone shows it. */

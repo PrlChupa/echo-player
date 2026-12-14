@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -90,6 +91,12 @@ import dev.echo.player.ui.SettingsScreen
 import dev.echo.player.ui.ListenScreen
 import dev.echo.player.ui.LocalBottomInset
 import dev.echo.player.ui.LocalHaze
+import dev.echo.player.ui.CapsuleButton
+import dev.echo.player.ui.EchoDialog
+import dev.echo.player.ui.behindDialogs
+import dev.echo.player.ui.LocalDialogs
+import dev.echo.player.ui.DialogLayer
+import dev.echo.player.ui.DialogHost
 import dev.echo.player.ui.MiniPlayer
 import dev.echo.player.ui.Motion
 import dev.echo.player.ui.NameDialog
@@ -213,6 +220,7 @@ private fun AppRoot(
     var tab by rememberSaveable { mutableIntStateOf(Tab.Listen.ordinal) }
     val sheet = rememberPlayerSheetState()
     val haze = rememberHazeState()
+    val dialogs = remember { DialogHost() }
 
     var hud by remember { mutableStateOf<Pair<Long, String>?>(null) }
     val say = { text: String -> hud = System.nanoTime() to text }
@@ -279,258 +287,259 @@ private fun AppRoot(
     val chromeHeight = 64.dp + 8.dp + (if (ps.current != null) 64.dp + 8.dp else 0.dp)
     val bottomInset by animateDpAsState(chromeHeight + navBar + 8.dp, Motion.smooth(), label = "inset")
 
-    CompositionLocalProvider(LocalHaze provides haze, LocalBottomInset provides bottomInset) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Ink.Background)
-                .onSizeChanged { sheet.heightPx = it.height.toFloat().coerceAtLeast(1f) },
-        ) {
-            // The sheet's spring overshoots a little past "closed" and "open"; everything drawn
-            // from it stays within 0..1 (a negative corner radius crashes Compose).
-            val openness = { (1f - sheet.offset.value).coerceIn(0f, 1f) }
-
-            // Content. Steps back, like a card, while the player covers it.
+    CompositionLocalProvider(LocalHaze provides haze, LocalBottomInset provides bottomInset, LocalDialogs provides dialogs) {
+        Box(Modifier.fillMaxSize()) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        val p = openness()
-                        val scale = 1f - 0.07f * p
-                        scaleX = scale
-                        scaleY = scale
-                        translationY = 16.dp.toPx() * p
-                        shape = RoundedCornerShape(28.dp * p)
-                        clip = p > 0f
-                    },
+                    .behindDialogs(dialogs)
+                    .background(Ink.Background)
+                    .onSizeChanged { sheet.heightPx = it.height.toFloat().coerceAtLeast(1f) },
             ) {
+                // The sheet's spring overshoots a little past "closed" and "open"; everything drawn
+                // from it stays within 0..1 (a negative corner radius crashes Compose).
+                val openness = { (1f - sheet.offset.value).coerceIn(0f, 1f) }
+
+                // Content. Steps back, like a card, while the player covers it.
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .hazeSource(haze)
-                        .background(Ink.Background)
-                        .statusBarsPadding(),
-                ) {
-                    AnimatedContent(
-                        targetState = tab,
-                        transitionSpec = {
-                            (fadeIn(Motion.smooth()) + scaleIn(Motion.smooth(), initialScale = 0.985f)) togetherWith
-                                fadeOut(Motion.quick())
+                        .graphicsLayer {
+                            val p = openness()
+                            val scale = 1f - 0.07f * p
+                            scaleX = scale
+                            scaleY = scale
+                            translationY = 16.dp.toPx() * p
+                            shape = RoundedCornerShape(28.dp * p)
+                            clip = p > 0f
                         },
-                        label = "tab",
-                    ) { t ->
-                        when (Tab.entries[t]) {
-                            Tab.Listen -> ListenScreen(
-                                player = ps,
-                                favorites = favorites,
-                                stats = stats,
-                                onStartWave = { player.startWave(onEmpty = say) },
-                                onTogglePlay = player::togglePlay,
-                                onPlay = { tracks, i -> player.playAll(tracks, i) },
-                                onOpenSettings = { page = Page.Settings },
-                                showWaveHint = showWaveHint,
-                            )
-                            Tab.Search -> SearchScreen(
-                                vm = search,
-                                player = ps,
-                                favoriteIds = favoriteIds,
-                                downloads = downloads,
-                                actions = actions,
-                                onPlay = { tracks, i -> player.playAll(tracks, i) },
-                            )
-                            Tab.Mine -> CollectionScreen(
-                                player = ps,
-                                favorites = favorites,
-                                playlists = playlists,
-                                downloads = downloads,
-                                actions = actions,
-                                playlistActions = playlistActions,
-                                onPlay = { tracks, i, shuffle -> player.playAll(tracks, i, shuffle) },
-                                onDownloadAll = onDownloadAll,
-                                onMoveFavorite = collection::moveFavorite,
-                            )
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .hazeSource(haze)
+                            .background(Ink.Background)
+                            .statusBarsPadding(),
+                    ) {
+                        AnimatedContent(
+                            targetState = tab,
+                            transitionSpec = {
+                                (fadeIn(Motion.smooth()) + scaleIn(Motion.smooth(), initialScale = 0.985f)) togetherWith
+                                    fadeOut(Motion.quick())
+                            },
+                            label = "tab",
+                        ) { t ->
+                            when (Tab.entries[t]) {
+                                Tab.Listen -> ListenScreen(
+                                    player = ps,
+                                    favorites = favorites,
+                                    stats = stats,
+                                    onStartWave = { player.startWave(onEmpty = say) },
+                                    onTogglePlay = player::togglePlay,
+                                    onPlay = { tracks, i -> player.playAll(tracks, i) },
+                                    onOpenSettings = { page = Page.Settings },
+                                    showWaveHint = showWaveHint,
+                                )
+                                Tab.Search -> SearchScreen(
+                                    vm = search,
+                                    player = ps,
+                                    favoriteIds = favoriteIds,
+                                    downloads = downloads,
+                                    actions = actions,
+                                    onPlay = { tracks, i -> player.playAll(tracks, i) },
+                                )
+                                Tab.Mine -> CollectionScreen(
+                                    player = ps,
+                                    favorites = favorites,
+                                    playlists = playlists,
+                                    downloads = downloads,
+                                    actions = actions,
+                                    playlistActions = playlistActions,
+                                    onPlay = { tracks, i, shuffle -> player.playAll(tracks, i, shuffle) },
+                                    onDownloadAll = onDownloadAll,
+                                    onMoveFavorite = collection::moveFavorite,
+                                )
+                            }
                         }
                     }
+                    // Scroll edge: content fades out under the status bar instead of a hard line.
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp)
+                            .background(Brush.verticalGradient(listOf(Ink.Background, Ink.Background.copy(alpha = 0.85f), Color.Transparent))),
+                    )
+                    // Dim as the player rises.
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = openness() * 0.6f }.background(Color.Black))
                 }
-                // Scroll edge: content fades out under the status bar instead of a hard line.
-                Box(
+
+                // Floating glass chrome.
+                Column(
                     Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp)
-                        .background(Brush.verticalGradient(listOf(Ink.Background, Ink.Background.copy(alpha = 0.85f), Color.Transparent))),
-                )
-                // Dim as the player rises.
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = openness() * 0.6f }.background(Color.Black))
-            }
-
-            // Floating glass chrome.
-            Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        val p = openness()
-                        alpha = 1f - p
-                        translationY = 24.dp.toPx() * p
-                    }
-                    .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-            ) {
-                AnimatedVisibility(
-                    visible = ps.current != null,
-                    enter = slideInVertically(Motion.sheet()) { it } + fadeIn(Motion.smooth()),
-                    exit = slideOutVertically(Motion.smooth()) { it } + fadeOut(Motion.quick()),
+                        .graphicsLayer {
+                            val p = openness()
+                            alpha = 1f - p
+                            translationY = 24.dp.toPx() * p
+                        }
+                        .navigationBarsPadding()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
                 ) {
-                    Column {
-                        MiniPlayer(ps, player, sheet)
-                        Spacer(Modifier.height(8.dp))
+                    AnimatedVisibility(
+                        visible = ps.current != null,
+                        enter = slideInVertically(Motion.sheet()) { it } + fadeIn(Motion.smooth()),
+                        exit = slideOutVertically(Motion.smooth()) { it } + fadeOut(Motion.quick()),
+                    ) {
+                        Column {
+                            MiniPlayer(ps, player, sheet)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                    TabBar(selected = tab, onSelect = { tab = it })
+                }
+
+                if (ps.current != null && sheet.visible) {
+                    val id = ps.current?.mediaId
+                    FullPlayer(
+                        s = ps,
+                        vm = player,
+                        sheet = sheet,
+                        favorite = id in favoriteIds,
+                        download = id?.let(downloads::get),
+                        actions = actions,
+                    )
+                }
+
+                Hud(
+                    hud,
+                    solid = sheet.isOpen,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = if (sheet.isOpen) navBar + 120.dp else bottomInset + 4.dp),
+                )
+
+                AnimatedContent(
+                    targetState = page,
+                    transitionSpec = {
+                        val deeper = (targetState?.ordinal ?: -1) > (initialState?.ordinal ?: -1)
+                        if (deeper) {
+                            (slideInHorizontally(Motion.smooth()) { it } + fadeIn(Motion.quick())) togetherWith
+                                (slideOutHorizontally(Motion.smooth()) { -it / 4 } + fadeOut(Motion.quick()))
+                        } else {
+                            (slideInHorizontally(Motion.smooth()) { -it / 4 } + fadeIn(Motion.quick())) togetherWith
+                                (slideOutHorizontally(Motion.smooth()) { it } + fadeOut(Motion.quick()))
+                        }
+                    },
+                    label = "page",
+                ) { shown ->
+                    when (shown) {
+                        Page.Settings -> SettingsScreen(
+                            onBack = { page = null },
+                            onReport = { reportCrash = null; page = Page.Report },
+                            cloud = app.cloud,
+                            login = app.login,
+                        )
+                        Page.Report -> ReportScreen(
+                            // Opened from the crash window or the footer, it goes back to where it came from.
+                            onBack = { page = if (reportCrash != null) null else Page.Settings },
+                            playerError = ps.error,
+                            crash = reportCrash,
+                            say = say,
+                        )
+                        null -> Unit
                     }
                 }
-                TabBar(selected = tab, onSelect = { tab = it })
-            }
+                if (page != null) {
+                    Hud(hud, solid = true, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = navBar + 24.dp))
+                }
 
-            if (ps.current != null && sheet.visible) {
-                val id = ps.current?.mediaId
-                FullPlayer(
-                    s = ps,
-                    vm = player,
-                    sheet = sheet,
-                    favorite = id in favoriteIds,
-                    download = id?.let(downloads::get),
-                    actions = actions,
-                )
+                // Once per launch: the Echo mark pulses, then dissolves into the app.
+                if (intro) LaunchIntro(onDone = { intro = false })
             }
+            // Dialogs float over all of it as glass, the app blurred behind them.
+            DialogLayer(dialogs)
+        }
 
-            Hud(
-                hud,
-                solid = sheet.isOpen,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = if (sheet.isOpen) navBar + 120.dp else bottomInset + 4.dp),
+        // Dialogs are asked for here but drawn by the layer above.
+        picking?.let { track ->
+            PlaylistPicker(
+                track = track,
+                playlists = playlists,
+                onPick = { playlist ->
+                    picking = null
+                    val added = collection.addToPlaylist(playlist.id, track)
+                    say(if (added) S.addedTo(playlist.name) else S.alreadyIn(playlist.name))
+                },
+                onCreate = {
+                    picking = null
+                    naming = Naming.New(track)
+                },
+                onDismiss = { picking = null },
             )
+        }
 
-            AnimatedContent(
-                targetState = page,
-                transitionSpec = {
-                    val deeper = (targetState?.ordinal ?: -1) > (initialState?.ordinal ?: -1)
-                    if (deeper) {
-                        (slideInHorizontally(Motion.smooth()) { it } + fadeIn(Motion.quick())) togetherWith
-                            (slideOutHorizontally(Motion.smooth()) { -it / 4 } + fadeOut(Motion.quick()))
-                    } else {
-                        (slideInHorizontally(Motion.smooth()) { -it / 4 } + fadeIn(Motion.quick())) togetherWith
-                            (slideOutHorizontally(Motion.smooth()) { it } + fadeOut(Motion.quick()))
+        when (val n = naming) {
+            is Naming.New -> NameDialog(
+                title = S.newPlaylist,
+                initial = "",
+                confirm = S.create,
+                onConfirm = { name ->
+                    collection.createPlaylist(name, listOfNotNull(n.track))
+                    naming = null
+                    say(if (n.track != null) S.playlistCreatedWithTrack else S.playlistCreated)
+                },
+                onDismiss = { naming = null },
+            )
+            is Naming.Rename -> NameDialog(
+                title = S.rename,
+                initial = n.playlist.name,
+                confirm = S.save,
+                onConfirm = { name -> collection.renamePlaylist(n.playlist.id, name); naming = null },
+                onDismiss = { naming = null },
+            )
+            null -> Unit
+        }
+
+        exitReport?.let { report ->
+            EchoDialog(
+                title = S.echoClosed,
+                onDismiss = { exitReport = null },
+                buttons = {
+                    CapsuleButton(S.close, null, primary = false) { exitReport = null }
+                    // Straight to the report, the crash already in it.
+                    CapsuleButton(S.reportProblem, null, primary = true) {
+                        reportCrash = report
+                        exitReport = null
+                        page = Page.Report
                     }
                 },
-                label = "page",
-            ) { shown ->
-                when (shown) {
-                    Page.Settings -> SettingsScreen(
-                        onBack = { page = null },
-                        onReport = { reportCrash = null; page = Page.Report },
-                        cloud = app.cloud,
-                        login = app.login,
-                    )
-                    Page.Report -> ReportScreen(
-                        // Opened from the crash window or the footer, it goes back to where it came from.
-                        onBack = { page = if (reportCrash != null) null else Page.Settings },
-                        playerError = ps.error,
-                        crash = reportCrash,
-                        say = say,
-                    )
-                    null -> Unit
-                }
-            }
-            if (page != null) {
-                Hud(hud, solid = true, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = navBar + 24.dp))
-            }
-
-            // Once per launch: the Echo mark pulses, then dissolves into the app.
-            if (intro) LaunchIntro(onDone = { intro = false })
-        }
-    }
-
-    picking?.let { track ->
-        PlaylistPicker(
-            track = track,
-            playlists = playlists,
-            onPick = { playlist ->
-                picking = null
-                val added = collection.addToPlaylist(playlist.id, track)
-                say(if (added) S.addedTo(playlist.name) else S.alreadyIn(playlist.name))
-            },
-            onCreate = {
-                picking = null
-                naming = Naming.New(track)
-            },
-            onDismiss = { picking = null },
-        )
-    }
-
-    when (val n = naming) {
-        is Naming.New -> NameDialog(
-            title = S.newPlaylist,
-            initial = "",
-            confirm = S.create,
-            onConfirm = { name ->
-                collection.createPlaylist(name, listOfNotNull(n.track))
-                naming = null
-                say(if (n.track != null) S.playlistCreatedWithTrack else S.playlistCreated)
-            },
-            onDismiss = { naming = null },
-        )
-        is Naming.Rename -> NameDialog(
-            title = S.rename,
-            initial = n.playlist.name,
-            confirm = S.save,
-            onConfirm = { name -> collection.renamePlaylist(n.playlist.id, name); naming = null },
-            onDismiss = { naming = null },
-        )
-        null -> Unit
-    }
-
-    exitReport?.let { report ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { exitReport = null },
-            containerColor = Ink.SurfaceHigh,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text(S.echoClosed, color = Ink.Text, style = MaterialTheme.typography.titleLarge) },
-            text = {
+            ) {
                 Text(
                     report,
                     color = Ink.TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier
-                        .height(280.dp)
+                        .heightIn(max = 280.dp)
                         .verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 )
-            },
-            confirmButton = {
-                // Straight to the report, the crash already in it.
-                androidx.compose.material3.TextButton(onClick = {
-                    reportCrash = report
-                    exitReport = null
-                    page = Page.Report
-                }) { Text(S.reportProblem, color = Ink.Text, fontWeight = FontWeight.SemiBold) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { exitReport = null }) {
-                    Text(S.close, color = Ink.TextSecondary)
-                }
-            },
-        )
-    }
+            }
+        }
 
-    deleting?.let { playlist ->
-        ConfirmDialog(
-            text = "${S.deleteQuestion(playlist.name)} ${S.tracksStay}",
-            confirm = S.delete,
-            onConfirm = {
-                collection.deletePlaylist(playlist.id)
-                deleting = null
-                say(S.playlistDeleted)
-            },
-            onDismiss = { deleting = null },
-        )
+        deleting?.let { playlist ->
+            ConfirmDialog(
+                title = S.deleteQuestion(playlist.name),
+                text = S.tracksStay,
+                confirm = S.delete,
+                danger = true,
+                onConfirm = {
+                    collection.deletePlaylist(playlist.id)
+                    deleting = null
+                    say(S.playlistDeleted)
+                },
+                onDismiss = { deleting = null },
+            )
+        }
     }
 }
 

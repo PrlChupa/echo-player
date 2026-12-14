@@ -1,5 +1,6 @@
 package dev.echo.player.ui
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
@@ -64,6 +65,23 @@ fun Modifier.glass(shape: Shape): Modifier {
     } else {
         clipped.background(palette.glassSolid)
     }
-    val lit = if (palette.light) material.background(LightSheen) else material
+    return material.finish(palette, rim, shape)
+}
+
+/**
+ * Glass over a backdrop that is already blurred: the app behind a dialog. The blur is done, so
+ * only the tint is left to lay on; before Android 12 nothing blurs and the dense tint stands in.
+ */
+@Composable
+fun Modifier.glassOverBlur(shape: Shape): Modifier {
+    val palette = Ink.palette
+    val rim = remember(palette) { rimOf(palette) }
+    val tint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) palette.glassTint else palette.glassSolid
+    return clip(shape).background(tint).finish(palette, rim, shape)
+}
+
+/** The sheen (on light) and the rim: what makes a tinted shape read as a thick pane. */
+private fun Modifier.finish(palette: Palette, rim: Brush, shape: Shape): Modifier {
+    val lit = if (palette.light) background(LightSheen) else this
     return lit.border(if (palette.light) 1.dp else 0.75.dp, rim, shape)
 }

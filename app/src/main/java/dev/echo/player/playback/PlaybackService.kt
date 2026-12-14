@@ -18,6 +18,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import dev.echo.player.EchoApp
 import dev.echo.player.Journal
 import dev.echo.player.MainActivity
+import dev.echo.player.data.WaveQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -205,7 +206,6 @@ class PlaybackService : MediaSessionService() {
 
     /** While "My wave" plays, keeps a few tracks queued ahead. */
     private inner class WaveExtender(private val app: EchoApp, private val player: ExoPlayer) : Player.Listener {
-        private var loading = false
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = maybeExtend()
 
@@ -214,30 +214,22 @@ class PlaybackService : MediaSessionService() {
         }
 
         private fun maybeExtend() {
-            if (!app.wave.active.value || loading) return
-            val ahead = player.mediaItemCount - 1 - player.currentMediaItemIndex
-            if (ahead > PREFETCH_AHEAD) return
-            loading = true
+            if (!app.wave.active.value || app.wave.growing.value) return
+            if (!WaveQueue.runningLow(player.mediaItemCount, player.currentMediaItemIndex)) return
             scope.launch {
-                try {
-                    val batch = runCatching { app.wave.nextBatch() }.getOrDefault(emptyList())
-                    if (batch.isNotEmpty() && app.wave.active.value) {
-                        val ended = player.playbackState == Player.STATE_ENDED
-                        player.addMediaItems(batch.map(Media::item))
-                        if (ended) {
-                            player.seekTo(player.currentMediaItemIndex + 1, 0)
-                            player.prepare()
-                            player.play()
-                        }
-                    }
-                } finally {
-                    loading = false
+                // The wave lets one fetch run at a time, shared with the queue list scrolling to its end.
+                val batch = app.wave.grow() ?: return@launch
+                val queued = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }
+                val fresh = WaveQueue.fresh(batch, queued)
+                if (fresh.isEmpty()) return@launch
+                val ended = player.playbackState == Player.STATE_ENDED
+                player.addMediaItems(fresh.map(Media::item))
+                if (ended) {
+                    player.seekTo(player.currentMediaItemIndex + 1, 0)
+                    player.prepare()
+                    player.play()
                 }
             }
         }
-    }
-
-    private companion object {
-        const val PREFETCH_AHEAD = 3
     }
 }

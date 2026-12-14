@@ -7,6 +7,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
 /**
@@ -20,6 +22,12 @@ class Wave(private val library: Library, private val random: Random = Random.Def
     val active: StateFlow<Boolean> = _active.asStateFlow()
 
     private val lock = Any()
+    private val gate = OneAtATime()
+    /** Bumped by every [start], so a batch fetched for an earlier wave isn't added to a new one. */
+    private val generation = AtomicInteger()
+
+    /** The next stretch is being fetched right now (by playback running low or by the queue being scrolled). */
+    val growing: StateFlow<Boolean> get() = gate.running
     private val served = HashSet<String>()
     private val servedTitles = HashSet<String>()
     private val sessionLiked = ArrayDeque<Track>()
@@ -29,6 +37,7 @@ class Wave(private val library: Library, private val random: Random = Random.Def
         library.favorites.value.isNotEmpty() || library.stats.value.values.any { it.plays > it.skips }
 
     fun start() {
+        generation.incrementAndGet()
         synchronized(lock) {
             served.clear()
             servedTitles.clear()
@@ -50,6 +59,19 @@ class Wave(private val library: Library, private val random: Random = Random.Def
             }
             if (skipped) sessionSkipped += track.id
         }
+    }
+
+    /**
+     * The next stretch for a wave that is already playing. Both the player (running low) and the
+     * queue list (scrolled to its end) ask through here, so only one fetch runs at a time and the
+     * two never append the same stretch twice. Null when there is nothing to add: another fetch is
+     * underway, the fetch failed or found nothing, or the wave was stopped or restarted meanwhile.
+     */
+    suspend fun grow(): List<Track>? {
+        val started = generation.get()
+        val batch = gate.run { runCatching { nextBatch() }.getOrDefault(emptyList()) } ?: return null
+        if (batch.isEmpty() || !_active.value || generation.get() != started) return null
+        return batch
     }
 
     /** Builds the next stretch of the wave. Network-bound: several mixes are fetched in parallel. */
@@ -153,5 +175,47 @@ class Wave(private val library: Library, private val random: Random = Random.Def
                 .replace(noise, " ")
                 .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
                 .trim()
+    }
+}
+
+/** How far ahead "My wave" keeps its queue filled. Pure, so it is checked without a player. */
+object WaveQueue {
+    /** While playing, the next stretch is asked for once this few tracks are left ahead. */
+    const val PREFETCH_AHEAD = 3
+
+    /** Scrolling the queue to its end fetches more until this many tracks wait ahead. */
+    const val MAX_AHEAD = 300
+
+    private fun ahead(size: Int, index: Int) = size - 1 - index.coerceAtLeast(0)
+
+    /** Playback is about to run out of the wave. */
+    fun runningLow(size: Int, index: Int): Boolean = ahead(size, index) <= PREFETCH_AHEAD
+
+    /** The listener scrolled to the end and wants to see what comes next; capped so a long scroll doesn't fetch forever. */
+    fun mayLoadMore(size: Int, index: Int): Boolean = ahead(size, index) < MAX_AHEAD
+
+    /** The part of [batch] not already queued, so a track never shows up twice. */
+    fun fresh(batch: List<Track>, queuedIds: Collection<String>): List<Track> {
+        val seen = queuedIds.toHashSet()
+        return batch.filter { seen.add(it.id) }
+    }
+}
+
+/** Lets one job run at a time; a call made while one is running is turned away instead of queued. */
+class OneAtATime {
+    private val busy = AtomicBoolean(false)
+    private val _running = MutableStateFlow(false)
+    val running: StateFlow<Boolean> = _running.asStateFlow()
+
+    /** The result of [block], or null when another job was already running. */
+    suspend fun <T> run(block: suspend () -> T): T? {
+        if (!busy.compareAndSet(false, true)) return null
+        _running.value = true
+        try {
+            return block()
+        } finally {
+            busy.set(false)
+            _running.value = false
+        }
     }
 }

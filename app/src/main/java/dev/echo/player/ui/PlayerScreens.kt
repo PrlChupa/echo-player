@@ -50,7 +50,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -509,6 +511,20 @@ fun FullPlayer(
 @Composable
 private fun QueueList(s: PlayerUiState, vm: PlayerViewModel) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (s.index - 2).coerceAtLeast(0))
+    // "My wave" never ends: scrolled near the bottom, the next tracks are fetched by themselves.
+    val nearEnd by remember {
+        derivedStateOf {
+            val info = list.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - 1 - LOAD_AHEAD_ROWS
+        }
+    }
+    // Keyed on the queue size too, so a stretch that lands while the end is still in view asks for
+    // the next one. Not keyed on the fetch finishing: a failed fetch would retry in a tight loop;
+    // instead it's tried again once the list is scrolled away from the end and back.
+    LaunchedEffect(nearEnd, s.queue.size, s.waveActive) {
+        if (nearEnd && s.waveActive) vm.loadMoreWave()
+    }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = ScreenPadding, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -562,10 +578,20 @@ private fun QueueList(s: PlayerUiState, vm: PlayerViewModel) {
                     }
                 }
             }
+            if (s.waveActive && s.waveGrowing) {
+                item(key = "waveGrowing") {
+                    Box(Modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Ink.TextSecondary)
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(24.dp))
     }
 }
+
+/** Rows left below the last visible one when the next stretch of "My wave" is asked for. */
+private const val LOAD_AHEAD_ROWS = 4
 
 /** Blurs and dims the cover while the scrubber is dragged; springs back when it's let go. */
 @Composable

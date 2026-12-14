@@ -12,6 +12,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import dev.echo.player.EchoApp
 import dev.echo.player.data.Track
+import dev.echo.player.data.WaveQueue
 import dev.echo.player.playback.Media
 import dev.echo.player.playback.PlaybackService
 import kotlinx.coroutines.delay
@@ -35,6 +36,8 @@ data class PlayerUiState(
     val error: String? = null,
     val waveActive: Boolean = false,
     val waveLoading: Boolean = false,
+    /** The wave is fetching its next stretch; the queue shows a spinner at its end. */
+    val waveGrowing: Boolean = false,
 ) {
     val current: MediaItem? get() = queue.getOrNull(index)
 }
@@ -64,6 +67,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             echo.wave.active.collect { active -> _state.update { it.copy(waveActive = active) } }
+        }
+        viewModelScope.launch {
+            echo.wave.growing.collect { growing -> _state.update { it.copy(waveGrowing = growing) } }
         }
         viewModelScope.launch {
             val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
@@ -145,6 +151,30 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 startQueue(batch, 0, shuffle = false)
                 withController { it.repeatMode = Player.REPEAT_MODE_OFF }
+            }
+        }
+    }
+
+    /**
+     * The queue was scrolled near its end while "My wave" plays: fetch the next stretch now rather
+     * than waiting for playback to run low, up to [WaveQueue.MAX_AHEAD] ahead. A failed fetch just
+     * adds nothing; the next scroll to the end tries again.
+     */
+    fun loadMoreWave() = withController { c ->
+        if (!echo.wave.active.value || echo.wave.growing.value) return@withController
+        if (!WaveQueue.mayLoadMore(c.mediaItemCount, c.currentMediaItemIndex)) return@withController
+        viewModelScope.launch {
+            val batch = echo.wave.grow() ?: return@launch
+            val queued = List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId }
+            val fresh = WaveQueue.fresh(batch, queued)
+            if (fresh.isEmpty()) return@launch
+            // Playback may have run out while this fetch held the wave's only slot; carry on into the new tracks.
+            val ended = c.playbackState == Player.STATE_ENDED
+            c.addMediaItems(fresh.map(Media::item))
+            if (ended) {
+                c.seekTo(c.currentMediaItemIndex + 1, 0)
+                c.prepare()
+                c.play()
             }
         }
     }

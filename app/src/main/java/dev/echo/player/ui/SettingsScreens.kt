@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -172,33 +173,45 @@ fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit, cloud: CloudSync? =
         )
 
         SectionTitle(S.language)
-        // One field with the current language; the other twelve only when it's tapped.
+        // One field with the current language. Tapped, it opens downward right where the finger
+        // is, full width with full-height rows, and the page scrolls so the whole list is in view.
         var choosing by remember { mutableStateOf(false) }
+        val arrow by androidx.compose.animation.core.animateFloatAsState(if (choosing) 180f else 0f, Motion.smooth(), label = "arrow")
+        val reveal = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        androidx.compose.runtime.LaunchedEffect(choosing) {
+            if (choosing) {
+                kotlinx.coroutines.delay(260) // once the list has mostly opened
+                reveal.bringIntoView()
+            }
+        }
         Group {
-            Box {
-                SettingRow(
-                    text = Lang.current.nativeName,
-                    onClick = { choosing = true },
-                    trailing = AppIcons.ArrowDown,
-                    divider = false,
-                )
-                androidx.compose.material3.DropdownMenu(
-                    expanded = choosing,
-                    onDismissRequest = { choosing = false },
-                    shape = RoundedCornerShape(14.dp),
-                    containerColor = Ink.SurfaceHigh,
-                    modifier = Modifier.heightIn(max = 360.dp),
-                ) {
-                    Language.entries.forEach { language ->
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(language.nativeName, color = Ink.Text) },
-                            trailingIcon = if (language == Lang.current) {
-                                { Icon(AppIcons.Check, null, Modifier.size(18.dp), tint = Ink.Text) }
-                            } else null,
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .tappable(pressed = 0.98f) { choosing = !choosing }
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(Lang.current.nativeName, style = MaterialTheme.typography.bodyLarge, color = Ink.Text, modifier = Modifier.weight(1f))
+                Icon(AppIcons.ArrowDown, null, Modifier.size(22.dp).rotate(arrow), tint = Ink.TextSecondary)
+            }
+            AnimatedVisibility(
+                visible = choosing,
+                enter = androidx.compose.animation.expandVertically(Motion.smooth()) + androidx.compose.animation.fadeIn(Motion.quick()),
+                exit = androidx.compose.animation.shrinkVertically(Motion.smooth()) + androidx.compose.animation.fadeOut(Motion.quick()),
+            ) {
+                Column(Modifier.bringIntoViewRequester(reveal)) {
+                    HorizontalDivider(thickness = 0.5.dp, color = Ink.Hairline)
+                    Language.entries.forEachIndexed { i, language ->
+                        SettingRow(
+                            text = language.nativeName,
                             onClick = {
-                                choosing = false
                                 Settings.setLanguage(context, language)
+                                choosing = false
                             },
+                            trailing = if (language == Lang.current) AppIcons.Check else null,
+                            divider = i < Language.entries.lastIndex,
                         )
                     }
                 }

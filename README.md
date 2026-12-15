@@ -1,8 +1,34 @@
+<div align="center">
+
+<img src="docs/icon.png" alt="Echo" width="96" />
+
 # Echo
 
-Простой музыкальный плеер для Android: поиск треков на YouTube, очередь, воспроизведение в фоне и с экрана блокировки. Без рекламы, аккаунтов и синхронизации текстов. Версия для Windows — в отдельном репозитории [echo-desktop](https://github.com/PrlChupa/echo-desktop).
+**Чёрно-белый музыкальный плеер для Android: поиск по YouTube, «Моя волна», плейлисты и музыка без интернета.**
 
-**[Скачать APK — последняя версия](https://github.com/PrlChupa/echo-player/releases/latest)**
+[![Release](https://img.shields.io/github/v/release/PrlChupa/echo-player?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=release)](https://github.com/PrlChupa/echo-player/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/PrlChupa/echo-player/total?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=downloads)](https://github.com/PrlChupa/echo-player/releases)
+[![Platform](https://img.shields.io/badge/platform-Android%208%2B-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=android&logoColor=white)](https://github.com/PrlChupa/echo-player/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-echo--desktop-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=windows&logoColor=white)](https://github.com/PrlChupa/echo-desktop)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=kotlin&logoColor=white)](#как-устроено)
+[![License](https://img.shields.io/github/license/PrlChupa/echo-player?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=license)](LICENSE)
+[![Telegram](https://img.shields.io/badge/Telegram-%40TomiRoba-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=telegram&logoColor=white)](https://t.me/TomiRoba)
+
+[Скачать](#скачать) • [Как выглядит](#как-выглядит) • [Что умеет](#что-умеет) • [Как устроено](#как-устроено) • [Сборка](#сборка) • [Тесты](#тесты)
+
+</div>
+
+---
+
+Без рекламы, аккаунт — по желанию. Версия для Windows живёт в отдельном репозитории [echo-desktop](https://github.com/PrlChupa/echo-desktop).
+
+## Скачать
+
+**[Echo для Android — последняя версия](https://github.com/PrlChupa/echo-player/releases/latest)**: скачай `Echo.apk` на телефон и открой его. Android попросит разрешить установку из этого источника. Новая версия ставится поверх прежней, избранное и плейлисты сохраняются.
+
+## Как выглядит
+
+Чёрно-белый: на чистом чёрном фоне или, в светлой теме, на белом. Мини-плеер и панель вкладок — матовое стекло поверх контента (размытие работает на Android 12+, на старых — полупрозрачная заливка). Диалоги — стеклянная панель поверх размытого приложения. Все движения — пружины с параметрами как в iOS. Полный плеер тянется пальцем вверх и вниз и докатывается туда, куда его бросили. При запуске знак Echo посылает импульс по своим дугам и растворяется в приложении. Обложки показываются в ч/б, у играющего трека на обложке три живые полоски (двигаются, только пока звучит музыка).
 
 ## Что умеет
 
@@ -20,10 +46,6 @@
 - 13 языков: русский, английский, украинский, немецкий, французский, испанский, португальский, итальянский, польский, турецкий, японский, корейский и китайский. По умолчанию — язык телефона.
 - «Сообщить о проблеме» (в настройках и в окне после сбоя): описание, скриншот из галереи и сведения, которые Echo добавляет сама (версия, телефон, Android, последние строки журнала). Отправляется в Telegram разработчику, через GitHub или копируется.
 
-## Дизайн
-
-Чёрно-белый: на чистом чёрном фоне или, в светлой теме, на белом. Мини-плеер и панель вкладок — матовое стекло поверх контента (размытие работает на Android 12+, на старых — полупрозрачная заливка). Диалоги — стеклянная панель поверх размытого приложения. Все движения — пружины с параметрами как в iOS. Полный плеер тянется пальцем вверх и вниз и докатывается туда, куда его бросили. При запуске знак Echo посылает импульс по своим дугам и растворяется в приложении. Обложки показываются в ч/б, у играющего трека на обложке три живые полоски (двигаются, только пока звучит музыка).
-
 ## Как устроено
 
 - Kotlin + Jetpack Compose, плеер — Media3 ExoPlayer в `MediaSessionService`.
@@ -32,12 +54,16 @@
 
 ```
 app/src/main/java/dev/echo/player/
-├── data/        YouTube.kt — поиск, подборки, ссылки на аудио; Library.kt — избранное и история;
-│                Wave.kt — «Моя волна»; OkHttpDownloader.kt
-│                (плейлисты тоже в Library.kt)
+├── data/        YouTube.kt — поиск, подсказки, подборки, ссылки на аудио; Library.kt — избранное,
+│                история, плейлисты; Wave.kt — «Моя волна»; LibraryDoc.kt — объединение библиотек
+│                двух устройств; OkHttpDownloader.kt
+├── sync/        Supabase.kt — вход и облачная копия библиотеки; CloudSync.kt — когда синхронизировать;
+│                Login.kt — вход через браузер с возвратом в Echo
 ├── playback/    PlaybackService.kt — фоновый плеер; Downloads.kt — офлайн-загрузки;
-│                ChunkedDataSource.kt; Media.kt
-└── ui/          экраны, ViewModel-и; Theme.kt — палитра и пружины; Glass.kt — стекло
+│                Levels.kt, LevelsAudioSink.kt — разбор звука для эквалайзера; ChunkedDataSource.kt
+└── ui/          экраны и ViewModel-и; Theme.kt — палитра и пружины; Glass.kt — стекло;
+                 Dialogs.kt — стеклянные диалоги; Reorder.kt — перетаскивание треков;
+                 strings/ — тексты интерфейса, по файлу на язык
 ```
 
 ## Сборка
@@ -51,15 +77,18 @@ $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"
 
 APK: `app/build/outputs/apk/release/app-release.apk`. Подписан отладочным ключом: годится для своего телефона, не для магазинов.
 
-Проверка поиска и загрузки аудио на живом YouTube (без телефона):
+
+## Тесты
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-## Установка на телефон
+Проверяют без телефона: библиотеку и её объединение между устройствами, синхронизацию и вход, подсказки поиска, очередь волны, разбор звука на частоты, тексты всех 13 языков и отчёт о проблеме, а на живом YouTube — поиск, подсказки, загрузку аудио и волну.
 
-Перекинь APK на телефон и открой его: Android попросит разрешить установку из этого источника. Или через USB с включённой отладкой:
+## Установка через USB
+
+С включённой отладкой по USB:
 
 ```powershell
 adb install -r app\build\outputs\apk\release\app-release.apk

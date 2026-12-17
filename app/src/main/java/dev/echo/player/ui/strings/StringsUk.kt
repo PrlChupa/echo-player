@@ -22,6 +22,8 @@ object UkStrings : Strings() {
     override val again = "Заново"
     override val resume = "Продовжити"
     override val recently = "Нещодавно"
+    override val yourMixes = "Твої мікси"
+    override fun mixTitle(n: Int) = "Мікс $n"
     override val playNext = "Грати наступним"
     override val willPlayNext = "Буде наступним"
     override val addToQueue = "У чергу"

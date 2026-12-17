@@ -22,6 +22,8 @@ object FrStrings : Strings() {
     override val again = "Recommencer"
     override val resume = "Reprendre"
     override val recently = "Écoutés récemment"
+    override val yourMixes = "Tes mix"
+    override fun mixTitle(n: Int) = "Mix $n"
     override val playNext = "Lire ensuite"
     override val willPlayNext = "Sera lu ensuite"
     override val addToQueue = "Ajouter à la file"

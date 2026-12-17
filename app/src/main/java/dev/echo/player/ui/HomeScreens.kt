@@ -70,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.echo.player.data.MixStore
 import dev.echo.player.data.PlayStat
 import dev.echo.player.data.Playlist
 import dev.echo.player.data.Track
@@ -332,6 +333,9 @@ fun ListenScreen(
     onPlay: (List<Track>, Int) -> Unit,
     onOpenSettings: () -> Unit,
     showWaveHint: Boolean = true,
+    /** "Твои миксы" under the wave card; none while there is no store (or too little history). */
+    mixes: MixStore? = null,
+    onOpenMix: (Int) -> Unit = {},
 ) {
     val recent = remember(stats) {
         stats.values.sortedByDescending { it.lastPlayed }.filter { it.plays > 0 }.take(12).map { it.track }
@@ -397,6 +401,8 @@ fun ListenScreen(
                 }
             }
         }
+
+        if (mixes != null) MixesRow(mixes, onOpenMix)
 
         if (recent.isNotEmpty()) {
             SectionTitle(S.recently)

@@ -22,6 +22,8 @@ object PtStrings : Strings() {
     override val again = "Recomeçar"
     override val resume = "Continuar"
     override val recently = "Ouvidas recentemente"
+    override val yourMixes = "Seus mixes"
+    override fun mixTitle(n: Int) = "Mix $n"
     override val playNext = "Tocar em seguida"
     override val willPlayNext = "Toca em seguida"
     override val addToQueue = "Adicionar à fila"

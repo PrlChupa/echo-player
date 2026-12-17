@@ -12,6 +12,7 @@ import dev.echo.player.data.Library
 import dev.echo.player.data.LrcLib
 import dev.echo.player.data.LyricsCache
 import dev.echo.player.data.LyricsStore
+import dev.echo.player.data.MixStore
 import dev.echo.player.data.OkHttpDownloader
 import dev.echo.player.data.Wave
 import dev.echo.player.data.YouTube
@@ -68,6 +69,9 @@ class EchoApp : Application() {
 
     val library by lazy { Library(File(filesDir, "library.json")) }
     val wave by lazy { Wave(library) }
+
+    /** "Твои миксы": five mixes a day of what is listened to, remade at each start and every hour. */
+    val mixes by lazy { MixStore(File(filesDir, "mixes.json"), library) }
     val downloads by lazy { Downloads(this, streamSource) }
 
     /** Song words from LRCLIB, remembered on disk beside the cached audio (the system may clear both). */
@@ -113,5 +117,8 @@ class EchoApp : Application() {
         // Off the main thread: the library and the saved sign-in are read from disk. Signed out,
         // this costs nothing and the library just lives on this phone.
         appScope.launch { cloud.start() }
+        // The mixes are started now, not when the home screen first asks: by the time it shows,
+        // the fresh ones are often already there. Off the main thread, since it reads the library.
+        appScope.launch { mixes.ensure() }
     }
 }

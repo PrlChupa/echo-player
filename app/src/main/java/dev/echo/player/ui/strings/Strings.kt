@@ -23,6 +23,10 @@ abstract class Strings {
     abstract val again: String
     abstract val resume: String
     abstract val recently: String
+    /** The row of mixes made from what is listened to, under the wave card. */
+    abstract val yourMixes: String
+    /** A mix's name: "Mix 1"…"Mix 5". */
+    abstract fun mixTitle(n: Int): String
     abstract val playNext: String
     abstract val willPlayNext: String
     abstract val addToQueue: String

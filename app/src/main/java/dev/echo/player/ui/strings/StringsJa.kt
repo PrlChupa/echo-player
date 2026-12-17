@@ -22,6 +22,8 @@ object JaStrings : Strings() {
     override val again = "最初から"
     override val resume = "再開"
     override val recently = "最近聴いた曲"
+    override val yourMixes = "あなたのミックス"
+    override fun mixTitle(n: Int) = "ミックス $n"
     override val playNext = "次に再生"
     override val willPlayNext = "次に再生します"
     override val addToQueue = "キューに追加"

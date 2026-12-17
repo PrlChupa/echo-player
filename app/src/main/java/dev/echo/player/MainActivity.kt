@@ -89,6 +89,7 @@ import dev.echo.player.ui.ReportScreen
 import dev.echo.player.ui.S
 import dev.echo.player.ui.SettingsScreen
 import dev.echo.player.ui.ListenScreen
+import dev.echo.player.ui.MixScreen
 import dev.echo.player.ui.LocalBottomInset
 import dev.echo.player.ui.Backdrop
 import dev.echo.player.ui.LocalHaze
@@ -236,6 +237,8 @@ private fun AppRoot(
     var deleting by remember { mutableStateOf<Playlist?>(null) }
     // The playlist open on "Моё": here, so a finished import can open what it made.
     var openPlaylist by rememberSaveable { mutableStateOf<String?>(null) }
+    // The mix open on "Слушать", by its place in the row.
+    var openMix by rememberSaveable { mutableStateOf<Int?>(null) }
     val importStep by imports.importer.step.collectAsStateWithLifecycle()
 
     val actions = remember {
@@ -342,16 +345,49 @@ private fun AppRoot(
                                 label = "tab",
                             ) { t ->
                                 when (Tab.entries[t]) {
-                                    Tab.Listen -> ListenScreen(
-                                        player = ps,
-                                        favorites = favorites,
-                                        stats = stats,
-                                        onStartWave = { player.startWave(onEmpty = say) },
-                                        onTogglePlay = player::togglePlay,
-                                        onPlay = { tracks, i -> player.playAll(tracks, i) },
-                                        onOpenSettings = { page = Page.Settings },
-                                        showWaveHint = showWaveHint,
-                                    )
+                                    Tab.Listen -> AnimatedContent(
+                                        targetState = openMix,
+                                        transitionSpec = {
+                                            if (targetState != null) {
+                                                (slideInHorizontally(Motion.smooth()) { it } + fadeIn(Motion.quick())) togetherWith
+                                                    (slideOutHorizontally(Motion.smooth()) { -it / 4 } + fadeOut(Motion.quick()))
+                                            } else {
+                                                (slideInHorizontally(Motion.smooth()) { -it / 4 } + fadeIn(Motion.quick())) togetherWith
+                                                    (slideOutHorizontally(Motion.smooth()) { it } + fadeOut(Motion.quick()))
+                                            }
+                                        },
+                                        label = "mix",
+                                    ) { mix ->
+                                        if (mix != null) {
+                                            BackHandler(enabled = !sheet.isOpen) {
+                                                Journal.log("назад: закрываю микс")
+                                                openMix = null
+                                            }
+                                            MixScreen(
+                                                index = mix,
+                                                store = app.mixes,
+                                                player = ps,
+                                                favorites = favorites,
+                                                downloads = downloads,
+                                                actions = actions,
+                                                onBack = { openMix = null },
+                                                onPlay = { tracks, i, shuffle -> player.playAll(tracks, i, shuffle) },
+                                            )
+                                        } else {
+                                            ListenScreen(
+                                                player = ps,
+                                                favorites = favorites,
+                                                stats = stats,
+                                                onStartWave = { player.startWave(onEmpty = say) },
+                                                onTogglePlay = player::togglePlay,
+                                                onPlay = { tracks, i -> player.playAll(tracks, i) },
+                                                onOpenSettings = { page = Page.Settings },
+                                                showWaveHint = showWaveHint,
+                                                mixes = app.mixes,
+                                                onOpenMix = { openMix = it },
+                                            )
+                                        }
+                                    }
                                     Tab.Search -> SearchScreen(
                                         vm = search,
                                         player = ps,

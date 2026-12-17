@@ -22,6 +22,8 @@ object TrStrings : Strings() {
     override val again = "Baştan başla"
     override val resume = "Devam et"
     override val recently = "Son dinlenenler"
+    override val yourMixes = "Miksleriniz"
+    override fun mixTitle(n: Int) = "Miks $n"
     override val playNext = "Sıradaki olarak çal"
     override val willPlayNext = "Sıradaki olacak"
     override val addToQueue = "Kuyruğa ekle"

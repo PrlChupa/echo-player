@@ -22,6 +22,8 @@ object DeStrings : Strings() {
     override val again = "Neu starten"
     override val resume = "Fortsetzen"
     override val recently = "Zuletzt gehört"
+    override val yourMixes = "Deine Mixe"
+    override fun mixTitle(n: Int) = "Mix $n"
     override val playNext = "Als Nächstes spielen"
     override val willPlayNext = "Kommt als Nächstes"
     override val addToQueue = "Zur Warteschlange"

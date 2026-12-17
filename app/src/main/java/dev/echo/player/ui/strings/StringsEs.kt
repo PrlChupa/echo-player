@@ -22,6 +22,8 @@ object EsStrings : Strings() {
     override val again = "Empezar de nuevo"
     override val resume = "Continuar"
     override val recently = "Escuchado recientemente"
+    override val yourMixes = "Tus mixes"
+    override fun mixTitle(n: Int) = "Mix $n"
     override val playNext = "Reproducir a continuación"
     override val willPlayNext = "Sonará a continuación"
     override val addToQueue = "Añadir a la cola"

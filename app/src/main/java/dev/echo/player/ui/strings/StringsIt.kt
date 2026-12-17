@@ -22,6 +22,8 @@ object ItStrings : Strings() {
     override val again = "Ricomincia"
     override val resume = "Riprendi"
     override val recently = "Ascoltati di recente"
+    override val yourMixes = "I tuoi mix"
+    override fun mixTitle(n: Int) = "Mix $n"
     override val playNext = "Riproduci dopo"
     override val willPlayNext = "Sarà il prossimo"
     override val addToQueue = "Aggiungi alla coda"

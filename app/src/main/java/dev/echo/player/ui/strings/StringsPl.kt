@@ -22,6 +22,8 @@ object PlStrings : Strings() {
     override val again = "Od nowa"
     override val resume = "Wznów"
     override val recently = "Ostatnio słuchane"
+    override val yourMixes = "Twoje miksy"
+    override fun mixTitle(n: Int) = "Miks $n"
     override val playNext = "Odtwórz jako następny"
     override val willPlayNext = "Będzie następny"
     override val addToQueue = "Do kolejki"

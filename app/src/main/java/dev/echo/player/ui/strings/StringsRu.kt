@@ -22,6 +22,8 @@ object RuStrings : Strings() {
     override val again = "Заново"
     override val resume = "Продолжить"
     override val recently = "Недавно"
+    override val yourMixes = "Твои миксы"
+    override fun mixTitle(n: Int) = "Микс $n"
     override val playNext = "Играть следующим"
     override val willPlayNext = "Будет следующим"
     override val addToQueue = "В очередь"

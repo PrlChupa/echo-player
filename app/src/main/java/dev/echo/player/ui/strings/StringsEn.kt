@@ -22,6 +22,8 @@ object EnStrings : Strings() {
     override val again = "Start over"
     override val resume = "Resume"
     override val recently = "Recently played"
+    override val yourMixes = "Your mixes"
+    override fun mixTitle(n: Int) = "Mix $n"
     override val playNext = "Play next"
     override val willPlayNext = "Plays next"
     override val addToQueue = "Add to queue"

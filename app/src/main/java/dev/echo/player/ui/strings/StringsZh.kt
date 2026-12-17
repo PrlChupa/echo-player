@@ -22,6 +22,8 @@ object ZhStrings : Strings() {
     override val again = "重新开始"
     override val resume = "继续"
     override val recently = "最近播放"
+    override val yourMixes = "你的混音"
+    override fun mixTitle(n: Int) = "混音 $n"
     override val playNext = "下一首播放"
     override val willPlayNext = "将在下一首播放"
     override val addToQueue = "加入队列"

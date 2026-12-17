@@ -22,6 +22,8 @@ object KoStrings : Strings() {
     override val again = "처음부터"
     override val resume = "이어서 듣기"
     override val recently = "최근 들은 곡"
+    override val yourMixes = "나만의 믹스"
+    override fun mixTitle(n: Int) = "믹스 $n"
     override val playNext = "다음에 재생"
     override val willPlayNext = "다음에 재생돼요"
     override val addToQueue = "대기열에 추가"

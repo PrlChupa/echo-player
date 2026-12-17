@@ -73,7 +73,7 @@ class Downloads(private val app: EchoApp, upstream: DataSource.Factory) {
     }
 
     fun download(track: Track) {
-        val request = DownloadRequest.Builder(track.id, Media.uriFor(track.id))
+        val request = DownloadRequest.Builder(track.id, Media.uriFor(track.id, best = true))
             .setCustomCacheKey(track.id)
             .setData(track.toJson().toString().toByteArray())
             .build()

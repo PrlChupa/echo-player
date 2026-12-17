@@ -64,8 +64,13 @@ class TrackActions(
 
 @Composable
 fun Artwork(url: Any?, size: Dp, modifier: Modifier = Modifier, corner: Dp = 8.dp) {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { size.roundToPx() }
     AsyncImage(
-        model = url,
+        model = when (url) {
+            is String -> sizedCover(url, px)
+            is android.net.Uri -> sizedCover(url.toString(), px)
+            else -> url
+        },
         contentDescription = null,
         contentScale = ContentScale.Crop,
         colorFilter = Grayscale,
@@ -342,5 +347,27 @@ fun EmptyNote(text: String, modifier: Modifier = Modifier) {
             color = Ink.TextMuted,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
+    }
+}
+
+/**
+ * The cover at the size it's drawn. Lists show covers at 40–56 dp, but YouTube's links are for
+ * 480–544 px pictures: twenty of those in a search are half a megabyte, taken from the song's
+ * own download on a slow connection. A small picture is a few KB.
+ */
+internal fun sizedCover(url: String, px: Int): String {
+    // Rounded up to a few steps, so nearby sizes share one cached picture.
+    val step = when {
+        px <= 180 -> 180
+        px <= 360 -> 360
+        else -> return url
+    }
+    return when {
+        "i.ytimg.com/vi/" in url -> url.replace(Regex("(/vi/[^/]+/)[^/?]+\\.jpg(\\?.*)?$")) {
+            it.groupValues[1] + if (step <= 180) "mqdefault.jpg" else "hqdefault.jpg"
+        }
+        "googleusercontent.com" in url || "ggpht.com" in url ->
+            url.replace(Regex("=w\\d+-h\\d+[^/]*$"), "=w$step-h$step-l90-rj")
+        else -> url
     }
 }

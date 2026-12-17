@@ -132,7 +132,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
                 // up now, so the one tapped starts without that wait.
                 viewModelScope.launch(Dispatchers.IO) {
                     result.tracks.distinctBy(Track::id).take(PREPARED_RESULTS)
-                        .forEach { runCatching { YouTube.audioUrl(it.id) } }
+                        .forEach { runCatching { YouTube.prepare(it.id) } }
                 }
                 _state.update {
                     it.copy(

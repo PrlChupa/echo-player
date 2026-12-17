@@ -52,6 +52,17 @@ object Settings {
     }
 
     /** The repeat mode picked with the repeat button, as Media3 counts it; until picked, the whole list. */
+    /** YouTube Music answered "nothing" here lately; asked again after a week, in case that changed. */
+    fun musicUnavailable(context: Context): Boolean {
+        val at = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("musicUnavailableAt", 0L)
+        return System.currentTimeMillis() - at < 7L * 24 * 60 * 60 * 1000
+    }
+
+    fun setMusicUnavailable(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong("musicUnavailableAt", System.currentTimeMillis()).apply()
+    }
+
     fun repeat(context: Context): Int =
         RepeatChoice.load(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("repeat", null))
 

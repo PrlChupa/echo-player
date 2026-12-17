@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The tracks after this one get ready while it plays: their links looked up, and the very next
- * one written into the recent-audio cache once this one has buffered (so the two don't share a
+ * The tracks after this one get ready while it plays: their links looked up, and the start of the
+ * very next one written into the recent-audio cache once this one has buffered (so the two don't share a
  * slow connection), so pressing "next" or reaching the end starts it at once.
  *
  * Listens on the session's player; whenever the playing track or what follows it changes, the
@@ -80,7 +80,7 @@ class Prefetch(
     /** A link that isn't found now is looked up again when the track plays; nothing to report. */
     private fun lookUp(id: String) {
         try {
-            YouTube.audioUrl(id)
+            YouTube.prepare(id)
         } catch (_: Exception) {
         }
     }
@@ -101,7 +101,9 @@ class Prefetch(
             .setCache(app.audioCache)
             .setUpstreamDataSourceFactory(app.streamSource)
             .createDataSource()
-        val spec = DataSpec.Builder().setUri(Media.uriFor(id)).setKey(id).build()
+        // Only the start: enough for "next" to play at once, without taking a slow connection
+        // away from the current track for minutes. The rest comes as it plays.
+        val spec = DataSpec.Builder().setUri(Media.uriFor(id)).setKey(id).setLength(HEAD_BYTES).build()
         val writer = CacheWriter(source, spec, null, null)
         try {
             coroutineScope {
@@ -113,7 +115,7 @@ class Prefetch(
                     writer.cancel()
                 }
             }
-            Journal.log("заранее: следующий трек загружен")
+            Journal.log("заранее: начало следующего трека загружено")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -133,6 +135,8 @@ class Prefetch(
         const val AHEAD = 2
         const val CHECK_MS = 1000L
         /** Buffered this far ahead, the current track can spare the connection. */
-        const val BUFFERED_ENOUGH_MS = 30_000L
+        const val BUFFERED_ENOUGH_MS = 60_000L
+        /** About a minute of the lightest stream, half a minute of the best. */
+        const val HEAD_BYTES = 640L * 1024
     }
 }

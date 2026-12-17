@@ -75,6 +75,15 @@ class PlaybackService : MediaSessionService() {
             }
             val built = ExoPlayer.Builder(this, renderers)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(offlineFirst))
+                // Sound starts after 1 s is loaded, not 2.5 s, and after a stall after 2.5 s, not 5:
+                // on a slow connection those are whole seconds of silence. Up to 4 minutes is
+                // kept ahead (time, not bytes, decides), so a bad patch of signal is ridden out.
+                .setLoadControl(
+                    androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(60_000, 240_000, 1_000, 2_500)
+                        .setPrioritizeTimeOverSizeThresholds(true)
+                        .build()
+                )
                 .setAudioAttributes(music, /* handleAudioFocus = */ main)
                 .setHandleAudioBecomingNoisy(main)
                 .setWakeMode(C.WAKE_MODE_NETWORK)

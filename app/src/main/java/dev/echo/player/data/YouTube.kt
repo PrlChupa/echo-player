@@ -13,7 +13,7 @@ import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.search.SearchExtractor
 import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
-import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamHelper
+import org.schabi.newpipe.extractor.services.youtube.InnertubeClientRequestInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -21,7 +21,11 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.json.JSONObject
 import java.util.Locale
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import com.grack.nanojson.JsonWriter
+import org.schabi.newpipe.extractor.utils.JsonUtils
 
 data class Track(
     val id: String,
@@ -46,10 +50,20 @@ class SearchPage internal constructor(
 object YouTube {
     private const val FALLBACK_TTL_MS = 3 * 60 * 60 * 1000L
     private const val EXPIRY_MARGIN_MS = 10 * 60 * 1000L
+    private const val VISITOR_TTL_MS = 6 * 60 * 60 * 1000L
 
-    private data class CachedUrl(val url: String, val expiresAt: Long)
+    /** One audio-only stream YouTube offers for a video; [url] still needs [Formats.finish]. */
+    internal data class AudioFormat(val itag: Int, val bitrate: Int, val url: String)
 
-    private val audioUrls = ConcurrentHashMap<String, CachedUrl>()
+    /** Every audio stream of one video, and how its links are finished. */
+    private class Formats(val list: List<AudioFormat>, val expiresAt: Long, val finish: (String) -> String)
+
+    /** The stream picked for playback: its link, and which one it is ([itag]). */
+    data class AudioChoice(val url: String, val itag: Int)
+
+    private val formats = ConcurrentHashMap<String, Formats>()
+    /** Lookups in progress: a second ask for the same video waits for the first instead of repeating it. */
+    private val lookups = ConcurrentHashMap<String, CompletableFuture<Formats>>()
     private val service get() = ServiceList.YouTube
 
     fun init(downloader: Downloader, locale: Locale = Locale.getDefault()) {
@@ -64,6 +78,13 @@ object YouTube {
      */
     @Volatile
     internal var musicUnavailable = false
+    /** Told when [musicUnavailable] gets set, so the app can remember it across launches. */
+    var onMusicUnavailable: (() -> Unit)? = null
+
+    /** Tells the search what an earlier launch learned: YouTube Music isn't available here. */
+    fun skipMusic() {
+        musicUnavailable = true
+    }
     private val musicMisses = java.util.concurrent.atomic.AtomicInteger()
 
     /**
@@ -81,6 +102,7 @@ object YouTube {
             val videos = searchVideos(query)
             if (found != null && videos.tracks.isNotEmpty() && musicMisses.incrementAndGet() >= 2) {
                 musicUnavailable = true
+                onMusicUnavailable?.invoke()
             }
             return videos
         }
@@ -104,6 +126,7 @@ object YouTube {
     fun warmUp() {
         runCatching { YoutubeParsingHelper.getClientVersion() }
         if (!musicUnavailable) runCatching { YoutubeParsingHelper.getYoutubeMusicClientVersion() }
+        runCatching { visitorData() }
     }
 
     private fun searchWith(query: String, filter: String): SearchPage {
@@ -182,58 +205,154 @@ object YouTube {
         return info.relatedItems.mapNotNull(::toTrack)
     }
 
-    /** Direct URL of the best audio-only stream. Cached until shortly before it expires. */
-    fun audioUrl(id: String): String {
-        val now = System.currentTimeMillis()
-        audioUrls[id]?.takeIf { it.expiresAt > now }?.let { return it.url }
+    /** Link of the best audio stream, for callers that don't care about the connection. */
+    fun audioUrl(id: String): String = audio(id).url
 
-        val url = runCatching { quickAudioUrl(id) }.getOrNull() ?: fullAudioUrl(id)
-        val expire = Regex("[?&]expire=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()
-        val expiresAt = (expire?.times(1000) ?: (now + FALLBACK_TTL_MS)) - EXPIRY_MARGIN_MS
-        audioUrls[id] = CachedUrl(url, expiresAt)
-        return url
+    /**
+     * The audio stream to play: the best one whose bitrate fits in [maxBitrate] (bits a second
+     * the connection keeps up with), else the lightest. [keep] wins when YouTube still offers it:
+     * the stream already partly saved for this video, since bytes of two streams don't mix.
+     */
+    fun audio(id: String, maxBitrate: Int = Int.MAX_VALUE, keep: Int? = null): AudioChoice {
+        val f = formatsOf(id)
+        val pick = choose(f.list, maxBitrate, keep)
+        return AudioChoice(f.finish(pick.url), pick.itag)
+    }
+
+    /** Looks the video's streams up ahead of time, so pressing play doesn't wait for it. */
+    fun prepare(id: String) {
+        formatsOf(id)
+    }
+
+    /** [keep] = [BEST]: what was saved before streams were picked by speed, the best one. */
+    const val BEST = -1
+
+    internal fun choose(list: List<AudioFormat>, maxBitrate: Int, keep: Int?): AudioFormat {
+        val byRate = list.sortedBy { it.bitrate }
+        if (keep == BEST) return byRate.last()
+        if (keep != null) list.firstOrNull { it.itag == keep }?.let { return it }
+        return byRate.lastOrNull { it.bitrate <= maxBitrate } ?: byRate.first()
+    }
+
+    private fun formatsOf(id: String): Formats {
+        formats[id]?.takeIf { it.expiresAt > System.currentTimeMillis() }?.let { return it }
+        val mine = CompletableFuture<Formats>()
+        val running = lookups.putIfAbsent(id, mine)
+        if (running != null) {
+            return try {
+                running.get()
+            } catch (e: ExecutionException) {
+                throw e.cause ?: e
+            }
+        }
+        try {
+            val found = runCatching { quickFormats(id) }.getOrNull() ?: fullFormats(id)
+            formats[id] = found
+            mine.complete(found)
+            return found
+        } catch (e: Throwable) {
+            mine.completeExceptionally(e)
+            throw e
+        } finally {
+            lookups.remove(id, mine)
+        }
+    }
+
+    /** When the links in [list] stop working, a little before YouTube's own `expire=`. */
+    private fun expiry(list: List<AudioFormat>): Long {
+        val expire = list.firstNotNullOfOrNull { Regex("[?&]expire=(\\d+)").find(it.url)?.groupValues?.get(1)?.toLongOrNull() }
+        return (expire?.times(1000) ?: (System.currentTimeMillis() + FALLBACK_TTL_MS)) - EXPIRY_MARGIN_MS
     }
 
     /**
-     * The audio link from the one answer that carries it. NewPipe's full lookup ([fullAudioUrl])
-     * asks YouTube five times in a row, for the page's details and comments too; this asks twice,
-     * which on a slow mobile connection is seconds sooner. Null when the answer isn't what's
-     * expected, and the full lookup takes over.
+     * YouTube's visitor id, which the player request carries. NewPipe asks for a new one before
+     * every request, a whole extra round trip; one is good for hours.
      */
-    internal fun quickAudioUrl(id: String): String? {
-        val cpn = YoutubeParsingHelper.generateContentPlaybackNonce()
-        val response = YoutubeStreamHelper.getVisionOsPlayerResponse(
-            NewPipe.getPreferredContentCountry(), NewPipe.getPreferredLocalization(), id, cpn,
+    @Volatile
+    private var visitor: Pair<String, Long>? = null
+
+    private fun visitorData(): String {
+        visitor?.takeIf { it.second > System.currentTimeMillis() }?.let { return it.first }
+        val info = InnertubeClientRequestInfo.ofVisionOsClient()
+        val data = YoutubeParsingHelper.getVisitorDataFromInnertube(
+            info, NewPipe.getPreferredLocalization(), NewPipe.getPreferredContentCountry(),
+            visionOsHeaders(), "https://www.youtube.com/youtubei/v1/", null, false,
         )
+        visitor = data to System.currentTimeMillis() + VISITOR_TTL_MS
+        return data
+    }
+
+    private fun visionOsHeaders(): Map<String, List<String>> = mapOf(
+        "User-Agent" to listOf(YoutubeParsingHelper.getVisionOsUserAgent(NewPipe.getPreferredLocalization())),
+        "X-Goog-Api-Format-Version" to listOf("2"),
+    )
+
+    /**
+     * The audio streams from the one answer that carries them: the visionOS player request, as
+     * NewPipe makes it, but with the visitor id kept and only the needed parts of the answer
+     * asked for ($fields), a few KB instead of tens on a slow connection. A stale visitor id is
+     * replaced once. Null when the answer isn't what's expected, and the full lookup takes over.
+     */
+    private fun quickFormats(id: String): Formats? {
+        val cached = visitor != null
+        quickFormats(id, visitorData())?.let { return it }
+        if (!cached) return null
+        visitor = null
+        return quickFormats(id, visitorData())
+    }
+
+    private fun quickFormats(id: String, visitorData: String): Formats? {
+        val localization = NewPipe.getPreferredLocalization()
+        val info = InnertubeClientRequestInfo.ofVisionOsClient()
+        info.clientInfo.visitorData = visitorData
+        val cpn = YoutubeParsingHelper.generateContentPlaybackNonce()
+        val body = YoutubeParsingHelper.prepareJsonBuilder(localization, NewPipe.getPreferredContentCountry(), info, null)
+            .value("videoId", id)
+            .value("cpn", cpn)
+            .value("contentCheckOk", true)
+            .value("racyCheckOk", true)
+            .done()
+        val url = "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false" +
+            "&t=${YoutubeParsingHelper.generateTParameter()}&id=$id" +
+            "&\$fields=playabilityStatus.status,videoDetails.videoId,streamingData.adaptiveFormats"
+        val response = JsonUtils.toJsonObject(YoutubeParsingHelper.getValidJsonResponseBody(
+            NewPipe.getDownloader().postWithContentTypeJson(
+                url, visionOsHeaders(), JsonWriter.string(body).toByteArray(), localization,
+            )
+        ))
         val status = response.getObject("playabilityStatus").getString("status")
         if (status != null && !status.equals("ok", ignoreCase = true)) return null
         if (response.getObject("videoDetails").getString("videoId") != id) return null
-        val formats = response.getObject("streamingData").getArray("adaptiveFormats")
-        val best = (0 until formats.size).map { formats.getObject(it) }
+        val adaptive = response.getObject("streamingData").getArray("adaptiveFormats")
+        val list = (0 until adaptive.size).map { adaptive.getObject(it) }
             .filter { it.getString("mimeType", "").startsWith("audio/") && it.has("url") }
             // Dubbed tracks of the same video: only the original voice, like the full lookup.
             .filter { !it.has("audioTrack") || it.getObject("audioTrack").getBoolean("audioIsDefault", false) }
             // The same stream with its loud and quiet parts evened out: the plain one sounds as made.
             .filter { !it.getBoolean("isDrc", false) }
-            .maxByOrNull { if (it.getInt("averageBitrate") > 0) it.getInt("averageBitrate") else it.getInt("bitrate") }
-            ?: return null
-        val url = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(id, best.getString("url"))
-        return "$url&cpn=$cpn"
+            .map {
+                val rate = if (it.getInt("averageBitrate") > 0) it.getInt("averageBitrate") else it.getInt("bitrate")
+                AudioFormat(it.getInt("itag"), rate, it.getString("url"))
+            }
+        if (list.isEmpty()) return null
+        return Formats(list, expiry(list)) { link ->
+            YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(id, link) + "&cpn=$cpn"
+        }
     }
 
     /** NewPipe's whole lookup of the video: slower, but it knows every way YouTube answers. */
-    private fun fullAudioUrl(id: String): String {
+    private fun fullFormats(id: String): Formats {
         val info = StreamInfo.getInfo(service, "https://www.youtube.com/watch?v=$id")
-        val stream = info.audioStreams
+        val list = info.audioStreams
             .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
             .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
-            .maxByOrNull { if (it.averageBitrate > 0) it.averageBitrate else it.bitrate }
-            ?: throw ExtractionException("У трека нет аудиопотока")
-        return stream.content
+            .map { AudioFormat(it.itag, if (it.averageBitrate > 0) it.averageBitrate else it.bitrate, it.content) }
+        if (list.isEmpty()) throw ExtractionException("У трека нет аудиопотока")
+        return Formats(list, expiry(list)) { it }
     }
 
     fun invalidate(id: String) {
-        audioUrls.remove(id)
+        formats.remove(id)
     }
 
     private fun toTrack(item: InfoItem): Track? {

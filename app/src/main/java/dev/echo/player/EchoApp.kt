@@ -14,6 +14,7 @@ import dev.echo.player.data.LyricsCache
 import dev.echo.player.data.LyricsStore
 import dev.echo.player.data.MixStore
 import dev.echo.player.data.OkHttpDownloader
+import dev.echo.player.playback.AudioQuality
 import dev.echo.player.data.Wave
 import dev.echo.player.data.YouTube
 import dev.echo.player.playback.ChunkedDataSource
@@ -54,11 +55,17 @@ class EchoApp : Application() {
 
     /** Opens `echo://yt/<id>` by looking up the current stream URL and reading it in ranged chunks. */
     val streamSource: DataSource.Factory by lazy {
-        val http = OkHttpDataSource.Factory(http).setUserAgent(OkHttpDownloader.USER_AGENT)
+        // A stalled read gives up after 10 s instead of 30, so the player retries a fresh connection
+        // sooner: on a weak signal a dead one rarely comes back by itself.
+        val streaming = http.newBuilder()
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build()
+        val http = OkHttpDataSource.Factory(streaming).setUserAgent(OkHttpDownloader.USER_AGENT)
         ResolvingDataSource.Factory(ChunkedDataSource.Factory(http)) { spec ->
             val id = Media.videoId(spec.uri) ?: return@Factory spec
             val url = try {
-                YouTube.audioUrl(id)
+                AudioQuality.pick(this, id, best = spec.uri.getQueryParameter(AudioQuality.BEST_PARAM) != null).url
             } catch (e: IOException) {
                 throw e
             } catch (e: Exception) {
@@ -119,6 +126,9 @@ class EchoApp : Application() {
         Journal.log("процесс запущен, версия ${packageManager.getPackageInfo(packageName, 0).versionName}")
         ExitReport.install(this)
         YouTube.init(OkHttpDownloader(http))
+        // Where YouTube Music isn't available, an earlier launch learned it: no empty answer to wait for.
+        if (Settings.musicUnavailable(this)) YouTube.skipMusic()
+        YouTube.onMusicUnavailable = { Settings.setMusicUnavailable(this) }
         // Off the main thread: the library and the saved sign-in are read from disk. Signed out,
         // this costs nothing and the library just lives on this phone.
         appScope.launch { cloud.start() }

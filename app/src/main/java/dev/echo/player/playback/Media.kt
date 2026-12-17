@@ -42,5 +42,7 @@ object Media {
     fun videoId(uri: Uri): String? =
         if (uri.scheme == SCHEME) uri.lastPathSegment else null
 
-    fun uriFor(id: String): Uri = Uri.parse("$SCHEME://yt/$id")
+    /** [best]: for downloads, kept for good, so the best stream whatever the connection. */
+    fun uriFor(id: String, best: Boolean = false): Uri =
+        Uri.parse("$SCHEME://yt/$id" + if (best) "?${AudioQuality.BEST_PARAM}=1" else "")
 }

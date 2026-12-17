@@ -139,4 +139,9 @@ object TrStrings : Strings() {
     override fun linkSent(email: String) = "Giriş bağlantısı ${email} adresine gönderildi. Bu telefonda aç"
     override fun loginFailed(reason: String) = "Giriş yapılamadı: ${reason}"
     override fun syncedAt(time: String) = "${time} itibarıyla senkronize"
+    override val lyrics = "Şarkı sözleri"
+    override val lyricsLoading = "Şarkı sözleri yükleniyor…"
+    override val lyricsNotFound = "Şarkı sözü bulunamadı"
+    override val lyricsInstrumental = "Enstrümantal"
+    override val lyricsSource = "Sözler: LRCLIB"
 }

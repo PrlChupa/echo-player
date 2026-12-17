@@ -139,4 +139,9 @@ object EsStrings : Strings() {
     override fun linkSent(email: String) = "Enviamos un enlace a ${email}. Ábrelo en este móvil"
     override fun loginFailed(reason: String) = "No se pudo iniciar sesión: ${reason}"
     override fun syncedAt(time: String) = "Sincronizado a las ${time}"
+    override val lyrics = "Letra"
+    override val lyricsLoading = "Cargando la letra…"
+    override val lyricsNotFound = "No se encontró la letra"
+    override val lyricsInstrumental = "Instrumental"
+    override val lyricsSource = "Letra: LRCLIB"
 }

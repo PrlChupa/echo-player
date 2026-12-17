@@ -146,4 +146,9 @@ object PlStrings : Strings() {
     override fun linkSent(email: String) = "Link do logowania wysłano na ${email}. Otwórz go na tym telefonie"
     override fun loginFailed(reason: String) = "Nie udało się zalogować: ${reason}"
     override fun syncedAt(time: String) = "Zsynchronizowano o ${time}"
+    override val lyrics = "Tekst"
+    override val lyricsLoading = "Wczytuję tekst…"
+    override val lyricsNotFound = "Nie znaleziono tekstu"
+    override val lyricsInstrumental = "Instrumentalny"
+    override val lyricsSource = "Tekst: LRCLIB"
 }

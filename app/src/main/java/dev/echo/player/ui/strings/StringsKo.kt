@@ -139,4 +139,9 @@ object KoStrings : Strings() {
     override fun linkSent(email: String) = "로그인 링크를 ${email}(으)로 보냈습니다. 이 휴대폰에서 여세요"
     override fun loginFailed(reason: String) = "로그인하지 못했습니다: ${reason}"
     override fun syncedAt(time: String) = "${time}에 동기화됨"
+    override val lyrics = "가사"
+    override val lyricsLoading = "가사 불러오는 중…"
+    override val lyricsNotFound = "가사를 찾을 수 없습니다"
+    override val lyricsInstrumental = "연주곡"
+    override val lyricsSource = "가사: LRCLIB"
 }

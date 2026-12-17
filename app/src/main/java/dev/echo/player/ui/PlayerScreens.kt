@@ -373,29 +373,59 @@ fun FullPlayer(
                     .tappable { sheet.close() },
             )
 
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-                AsyncImage(
-                    model = item.mediaMetadata.artworkUri,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = Grayscale,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { scaleX = artScale; scaleY = artScale }
-                        .shadow(32.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Ink.SurfaceHigh)
-                        .scrubFocus(scrubbing = preview != null, shape = RoundedCornerShape(16.dp)),
-                )
-                // While scrubbing the cover steps out of focus and the time takes its place.
-                ScrubReadout(
-                    targetMs = preview?.let { (it * s.durationMs.coerceAtLeast(1)).toLong() },
-                    fromMs = scrubFrom,
-                    lengthMs = s.durationMs,
-                )
+            // The cover, or the words in its place: they take all the height above the title, more
+            // than the square cover had, so a few lines can be read ahead.
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                AnimatedContent(
+                    targetState = LyricsView.shown,
+                    transitionSpec = {
+                        (fadeIn(Motion.smooth()) + scaleIn(Motion.smooth(), initialScale = 0.96f)) togetherWith
+                            fadeOut(Motion.quick())
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "coverOrWords",
+                ) { lyrics ->
+                    if (lyrics) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            LyricsPanel(
+                                Media.track(item),
+                                s,
+                                vm,
+                                Modifier
+                                    .fillMaxSize()
+                                    .scrubFocus(scrubbing = preview != null, shape = RoundedCornerShape(16.dp)),
+                            )
+                            ScrubReadout(
+                                targetMs = preview?.let { (it * s.durationMs.coerceAtLeast(1)).toLong() },
+                                fromMs = scrubFrom,
+                                lengthMs = s.durationMs,
+                            )
+                        }
+                    } else {
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                            AsyncImage(
+                                model = item.mediaMetadata.artworkUri,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                colorFilter = Grayscale,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { scaleX = artScale; scaleY = artScale }
+                                    .shadow(32.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Ink.SurfaceHigh)
+                                    .scrubFocus(scrubbing = preview != null, shape = RoundedCornerShape(16.dp)),
+                            )
+                            // While scrubbing the cover steps out of focus and the time takes its place.
+                            ScrubReadout(
+                                targetMs = preview?.let { (it * s.durationMs.coerceAtLeast(1)).toLong() },
+                                fromMs = scrubFrom,
+                                lengthMs = s.durationMs,
+                            )
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.weight(1f))
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 NowPlayingText(item, big = true, modifier = Modifier.weight(1f))
@@ -482,6 +512,9 @@ fun FullPlayer(
                     } else {
                         DownloadBadge(download, 22.dp)
                     }
+                }
+                RoundControl(onClick = { LyricsView.shown = !LyricsView.shown }, size = 44) {
+                    Icon(AppIcons.Lyrics, S.lyrics, Modifier.size(22.dp), tint = if (LyricsView.shown) Ink.Text else Ink.TextSecondary)
                 }
                 RoundControl(onClick = { showQueue = true }, size = 44) {
                     Icon(AppIcons.Queue, S.queue, Modifier.size(22.dp), tint = Ink.TextSecondary)

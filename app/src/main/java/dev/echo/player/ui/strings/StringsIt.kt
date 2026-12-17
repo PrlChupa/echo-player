@@ -139,4 +139,9 @@ object ItStrings : Strings() {
     override fun linkSent(email: String) = "Un link di accesso è stato inviato a ${email}. Aprilo su questo telefono"
     override fun loginFailed(reason: String) = "Accesso non riuscito: ${reason}"
     override fun syncedAt(time: String) = "Sincronizzato alle ${time}"
+    override val lyrics = "Testo"
+    override val lyricsLoading = "Caricamento del testo…"
+    override val lyricsNotFound = "Testo non trovato"
+    override val lyricsInstrumental = "Strumentale"
+    override val lyricsSource = "Testo: LRCLIB"
 }

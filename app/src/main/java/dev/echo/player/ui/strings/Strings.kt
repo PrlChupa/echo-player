@@ -140,4 +140,12 @@ abstract class Strings {
     abstract fun linkSent(email: String): String
     abstract fun loginFailed(reason: String): String
     abstract fun syncedAt(time: String): String
+    /** "Текст": the button that shows a song's words in the full player. */
+    abstract val lyrics: String
+    abstract val lyricsLoading: String
+    abstract val lyricsNotFound: String
+    /** Shown instead of words for a track without singing. */
+    abstract val lyricsInstrumental: String
+    /** Credit under the words: where they come from. */
+    abstract val lyricsSource: String
 }

@@ -139,4 +139,9 @@ object ZhStrings : Strings() {
     override fun linkSent(email: String) = "登录链接已发送到 ${email}，请在这部手机上打开"
     override fun loginFailed(reason: String) = "无法登录：${reason}"
     override fun syncedAt(time: String) = "已于 ${time} 同步"
+    override val lyrics = "歌词"
+    override val lyricsLoading = "正在加载歌词…"
+    override val lyricsNotFound = "未找到歌词"
+    override val lyricsInstrumental = "纯音乐"
+    override val lyricsSource = "歌词：LRCLIB"
 }

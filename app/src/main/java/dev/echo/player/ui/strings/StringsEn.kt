@@ -139,4 +139,9 @@ object EnStrings : Strings() {
     override fun linkSent(email: String) = "A sign-in link was sent to ${email}. Open it on this phone"
     override fun loginFailed(reason: String) = "Couldn't sign in: ${reason}"
     override fun syncedAt(time: String) = "Synced at ${time}"
+    override val lyrics = "Lyrics"
+    override val lyricsLoading = "Loading lyrics…"
+    override val lyricsNotFound = "No lyrics found"
+    override val lyricsInstrumental = "Instrumental"
+    override val lyricsSource = "Lyrics: LRCLIB"
 }

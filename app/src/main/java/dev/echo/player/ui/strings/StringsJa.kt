@@ -139,4 +139,9 @@ object JaStrings : Strings() {
     override fun linkSent(email: String) = "サインイン用のリンクを ${email} に送りました。このスマホで開いてください"
     override fun loginFailed(reason: String) = "サインインできませんでした: ${reason}"
     override fun syncedAt(time: String) = "${time} に同期済み"
+    override val lyrics = "歌詞"
+    override val lyricsLoading = "歌詞を読み込み中…"
+    override val lyricsNotFound = "歌詞が見つかりません"
+    override val lyricsInstrumental = "インストゥルメンタル"
+    override val lyricsSource = "歌詞：LRCLIB"
 }

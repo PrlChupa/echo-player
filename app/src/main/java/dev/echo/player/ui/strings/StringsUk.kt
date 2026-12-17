@@ -147,4 +147,9 @@ object UkStrings : Strings() {
     override fun linkSent(email: String) = "Лист із посиланням надіслано на ${email}. Відкрий його на цьому телефоні"
     override fun loginFailed(reason: String) = "Не вдалося увійти: ${reason}"
     override fun syncedAt(time: String) = "Синхронізовано о ${time}"
+    override val lyrics = "Текст"
+    override val lyricsLoading = "Завантажую текст…"
+    override val lyricsNotFound = "Текст не знайдено"
+    override val lyricsInstrumental = "Інструментал"
+    override val lyricsSource = "Текст: LRCLIB"
 }

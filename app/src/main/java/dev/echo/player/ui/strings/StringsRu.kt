@@ -147,4 +147,9 @@ object RuStrings : Strings() {
     override fun linkSent(email: String) = "Письмо со ссылкой отправлено на ${email}. Открой её на этом телефоне"
     override fun loginFailed(reason: String) = "Не получилось войти: ${reason}"
     override fun syncedAt(time: String) = "Синхронизировано в ${time}"
+    override val lyrics = "Текст"
+    override val lyricsLoading = "Загружаю текст…"
+    override val lyricsNotFound = "Текст не найден"
+    override val lyricsInstrumental = "Инструментал"
+    override val lyricsSource = "Текст: LRCLIB"
 }

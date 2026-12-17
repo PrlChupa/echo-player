@@ -139,4 +139,9 @@ object PtStrings : Strings() {
     override fun linkSent(email: String) = "Um link de acesso foi enviado para ${email}. Abra-o neste celular"
     override fun loginFailed(reason: String) = "Não foi possível entrar: ${reason}"
     override fun syncedAt(time: String) = "Sincronizado às ${time}"
+    override val lyrics = "Letra"
+    override val lyricsLoading = "Carregando a letra…"
+    override val lyricsNotFound = "Letra não encontrada"
+    override val lyricsInstrumental = "Instrumental"
+    override val lyricsSource = "Letra: LRCLIB"
 }

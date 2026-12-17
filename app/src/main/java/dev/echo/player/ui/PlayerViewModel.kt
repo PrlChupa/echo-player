@@ -11,6 +11,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import dev.echo.player.EchoApp
+import dev.echo.player.data.LyricsState
 import dev.echo.player.data.Track
 import dev.echo.player.data.WaveQueue
 import dev.echo.player.playback.Media
@@ -19,6 +20,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
@@ -51,6 +54,12 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(PlayerUiState())
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
+    /** The words of the tracks played this session, by track id; filled in the background. */
+    val lyrics: StateFlow<Map<String, LyricsState>> get() = echo.lyrics.states
+
+    /** Looks [track]'s words up (disk, then LRCLIB) unless they're known or on their way. */
+    fun requestLyrics(track: Track) = echo.lyrics.request(track)
+
     private var controller: MediaController? = null
     private val pending = mutableListOf<(MediaController) -> Unit>()
 
@@ -65,6 +74,16 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // The words of a track are looked up as it starts (and the next one's too), so they are
+        // ready by the time the player is turned to them. The store works off the main thread.
+        viewModelScope.launch {
+            _state.map { it.current to it.queue.getOrNull(it.index + 1) }
+                .distinctUntilChanged { a, b -> a.first?.mediaId == b.first?.mediaId && a.second?.mediaId == b.second?.mediaId }
+                .collect { (now, next) ->
+                    now?.let { echo.lyrics.request(Media.track(it)) }
+                    next?.let { echo.lyrics.request(Media.track(it)) }
+                }
+        }
         viewModelScope.launch {
             echo.wave.active.collect { active -> _state.update { it.copy(waveActive = active) } }
         }

@@ -9,6 +9,9 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import dev.echo.player.data.Library
+import dev.echo.player.data.LrcLib
+import dev.echo.player.data.LyricsCache
+import dev.echo.player.data.LyricsStore
 import dev.echo.player.data.OkHttpDownloader
 import dev.echo.player.data.Wave
 import dev.echo.player.data.YouTube
@@ -66,6 +69,9 @@ class EchoApp : Application() {
     val library by lazy { Library(File(filesDir, "library.json")) }
     val wave by lazy { Wave(library) }
     val downloads by lazy { Downloads(this, streamSource) }
+
+    /** Song words from LRCLIB, remembered on disk beside the cached audio (the system may clear both). */
+    val lyrics by lazy { LyricsStore(LyricsCache(File(cacheDir, "lyrics")), LrcLib.over(http)::lyrics) }
 
     /** Lives as long as the process: sync keeps going whether the screen is open or not. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

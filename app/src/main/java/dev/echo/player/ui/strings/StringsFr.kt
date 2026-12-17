@@ -139,4 +139,9 @@ object FrStrings : Strings() {
     override fun linkSent(email: String) = "Un lien de connexion a été envoyé à ${email}. Ouvre-le sur ce téléphone"
     override fun loginFailed(reason: String) = "Connexion impossible : ${reason}"
     override fun syncedAt(time: String) = "Synchronisé à ${time}"
+    override val lyrics = "Paroles"
+    override val lyricsLoading = "Chargement des paroles…"
+    override val lyricsNotFound = "Paroles introuvables"
+    override val lyricsInstrumental = "Instrumental"
+    override val lyricsSource = "Paroles : LRCLIB"
 }

@@ -139,4 +139,9 @@ object DeStrings : Strings() {
     override fun linkSent(email: String) = "Ein Anmeldelink wurde an ${email} gesendet. Öffne ihn auf diesem Handy"
     override fun loginFailed(reason: String) = "Anmeldung fehlgeschlagen: ${reason}"
     override fun syncedAt(time: String) = "Synchronisiert um ${time}"
+    override val lyrics = "Songtext"
+    override val lyricsLoading = "Songtext wird geladen…"
+    override val lyricsNotFound = "Kein Songtext gefunden"
+    override val lyricsInstrumental = "Instrumental"
+    override val lyricsSource = "Songtext: LRCLIB"
 }

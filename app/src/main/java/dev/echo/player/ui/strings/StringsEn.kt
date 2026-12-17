@@ -163,4 +163,10 @@ object EnStrings : Strings() {
     override val importOpen = "Open"
     override val importClose = "Done"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "Background"
+    override val backdropHint = "Your own picture behind the app"
+    override val backdropChoose = "Choose…"
+    override val backdropRemove = "Remove"
+    // endregion backdrop
 }

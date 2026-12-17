@@ -163,4 +163,10 @@ object KoStrings : Strings() {
     override val importOpen = "열기"
     override val importClose = "완료"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "배경"
+    override val backdropHint = "앱 뒤에 나만의 사진을"
+    override val backdropChoose = "선택…"
+    override val backdropRemove = "제거"
+    // endregion backdrop
 }

@@ -90,6 +90,7 @@ import dev.echo.player.ui.S
 import dev.echo.player.ui.SettingsScreen
 import dev.echo.player.ui.ListenScreen
 import dev.echo.player.ui.LocalBottomInset
+import dev.echo.player.ui.Backdrop
 import dev.echo.player.ui.LocalHaze
 import dev.echo.player.ui.CapsuleButton
 import dev.echo.player.ui.EchoDialog
@@ -326,49 +327,53 @@ private fun AppRoot(
                         Modifier
                             .fillMaxSize()
                             .hazeSource(haze)
-                            .background(Ink.Background)
-                            .statusBarsPadding(),
+                            .background(Ink.Background),
                     ) {
-                        AnimatedContent(
-                            targetState = tab,
-                            transitionSpec = {
-                                (fadeIn(Motion.smooth()) + scaleIn(Motion.smooth(), initialScale = 0.985f)) togetherWith
-                                    fadeOut(Motion.quick())
-                            },
-                            label = "tab",
-                        ) { t ->
-                            when (Tab.entries[t]) {
-                                Tab.Listen -> ListenScreen(
-                                    player = ps,
-                                    favorites = favorites,
-                                    stats = stats,
-                                    onStartWave = { player.startWave(onEmpty = say) },
-                                    onTogglePlay = player::togglePlay,
-                                    onPlay = { tracks, i -> player.playAll(tracks, i) },
-                                    onOpenSettings = { page = Page.Settings },
-                                    showWaveHint = showWaveHint,
-                                )
-                                Tab.Search -> SearchScreen(
-                                    vm = search,
-                                    player = ps,
-                                    favoriteIds = favoriteIds,
-                                    downloads = downloads,
-                                    actions = actions,
-                                    onPlay = { tracks, i -> player.playAll(tracks, i) },
-                                )
-                                Tab.Mine -> CollectionScreen(
-                                    player = ps,
-                                    favorites = favorites,
-                                    playlists = playlists,
-                                    downloads = downloads,
-                                    actions = actions,
-                                    playlistActions = playlistActions,
-                                    onPlay = { tracks, i, shuffle -> player.playAll(tracks, i, shuffle) },
-                                    onDownloadAll = onDownloadAll,
-                                    onMoveFavorite = collection::moveFavorite,
-                                    openId = openPlaylist,
-                                    onOpenChange = { openPlaylist = it },
-                                )
+                        // Your own picture, if chosen: under the tabs and inside the glass's source,
+                        // so the mini-player and the tab bar blur it like the rest.
+                        Backdrop()
+                        Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                            AnimatedContent(
+                                targetState = tab,
+                                transitionSpec = {
+                                    (fadeIn(Motion.smooth()) + scaleIn(Motion.smooth(), initialScale = 0.985f)) togetherWith
+                                        fadeOut(Motion.quick())
+                                },
+                                label = "tab",
+                            ) { t ->
+                                when (Tab.entries[t]) {
+                                    Tab.Listen -> ListenScreen(
+                                        player = ps,
+                                        favorites = favorites,
+                                        stats = stats,
+                                        onStartWave = { player.startWave(onEmpty = say) },
+                                        onTogglePlay = player::togglePlay,
+                                        onPlay = { tracks, i -> player.playAll(tracks, i) },
+                                        onOpenSettings = { page = Page.Settings },
+                                        showWaveHint = showWaveHint,
+                                    )
+                                    Tab.Search -> SearchScreen(
+                                        vm = search,
+                                        player = ps,
+                                        favoriteIds = favoriteIds,
+                                        downloads = downloads,
+                                        actions = actions,
+                                        onPlay = { tracks, i -> player.playAll(tracks, i) },
+                                    )
+                                    Tab.Mine -> CollectionScreen(
+                                        player = ps,
+                                        favorites = favorites,
+                                        playlists = playlists,
+                                        downloads = downloads,
+                                        actions = actions,
+                                        playlistActions = playlistActions,
+                                        onPlay = { tracks, i, shuffle -> player.playAll(tracks, i, shuffle) },
+                                        onDownloadAll = onDownloadAll,
+                                        onMoveFavorite = collection::moveFavorite,
+                                        openId = openPlaylist,
+                                        onOpenChange = { openPlaylist = it },
+                                    )
+                                }
                             }
                         }
                     }

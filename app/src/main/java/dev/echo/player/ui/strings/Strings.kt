@@ -168,4 +168,10 @@ abstract class Strings {
     abstract val importOpen: String
     abstract val importClose: String
     // endregion import
+    // region backdrop
+    abstract val backdropTitle: String
+    abstract val backdropHint: String
+    abstract val backdropChoose: String
+    abstract val backdropRemove: String
+    // endregion backdrop
 }

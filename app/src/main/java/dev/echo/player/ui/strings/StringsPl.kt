@@ -170,4 +170,10 @@ object PlStrings : Strings() {
     override val importOpen = "Otwórz"
     override val importClose = "Gotowe"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "Tło"
+    override val backdropHint = "Własny obraz za aplikacją"
+    override val backdropChoose = "Wybierz…"
+    override val backdropRemove = "Usuń"
+    // endregion backdrop
 }

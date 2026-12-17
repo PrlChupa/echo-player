@@ -2,6 +2,7 @@ package dev.echo.player
 
 import android.content.Context
 import dev.echo.player.playback.RepeatChoice
+import dev.echo.player.ui.BackdropImage
 import dev.echo.player.ui.Ink
 import dev.echo.player.ui.Lang
 import dev.echo.player.ui.Language
@@ -18,6 +19,7 @@ object Settings {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         Ink.mode = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.Dark
         Lang.current = Language.of(prefs.getString("language", null)) ?: Language.ofSystem()
+        BackdropImage.path = prefs.getString("backdrop", null)
     }
 
     /** Whether a language was picked by hand; until then Echo follows the phone. */
@@ -40,5 +42,11 @@ object Settings {
 
     fun setRepeat(context: Context, mode: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("repeat", RepeatChoice.save(mode)).apply()
+    }
+
+    /** Your own picture behind the app (a file Echo keeps), or null for plain. */
+    fun setBackdrop(context: Context, path: String?) {
+        BackdropImage.path = path
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("backdrop", path).apply()
     }
 }

@@ -171,4 +171,10 @@ object UkStrings : Strings() {
     override val importOpen = "Відкрити"
     override val importClose = "Готово"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "Тло"
+    override val backdropHint = "Своя картинка за застосунком"
+    override val backdropChoose = "Вибрати…"
+    override val backdropRemove = "Прибрати"
+    // endregion backdrop
 }

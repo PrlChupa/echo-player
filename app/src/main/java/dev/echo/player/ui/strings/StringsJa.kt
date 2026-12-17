@@ -163,4 +163,10 @@ object JaStrings : Strings() {
     override val importOpen = "開く"
     override val importClose = "完了"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "背景"
+    override val backdropHint = "アプリの背景に好きな画像を"
+    override val backdropChoose = "選択…"
+    override val backdropRemove = "削除"
+    // endregion backdrop
 }

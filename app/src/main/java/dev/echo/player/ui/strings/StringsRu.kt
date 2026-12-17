@@ -171,4 +171,10 @@ object RuStrings : Strings() {
     override val importOpen = "Открыть"
     override val importClose = "Готово"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "Фон"
+    override val backdropHint = "Своя картинка за приложением"
+    override val backdropChoose = "Выбрать…"
+    override val backdropRemove = "Убрать"
+    // endregion backdrop
 }

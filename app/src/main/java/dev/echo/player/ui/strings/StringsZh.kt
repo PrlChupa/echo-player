@@ -163,4 +163,10 @@ object ZhStrings : Strings() {
     override val importOpen = "打开"
     override val importClose = "完成"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "背景"
+    override val backdropHint = "在应用背后放一张你自己的图片"
+    override val backdropChoose = "选择…"
+    override val backdropRemove = "移除"
+    // endregion backdrop
 }

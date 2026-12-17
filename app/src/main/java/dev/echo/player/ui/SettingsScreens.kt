@@ -82,27 +82,30 @@ fun SettingsButton(onClick: () -> Unit) {
 @Composable
 private fun Page(title: String, back: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onBack)
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Ink.Background)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Row(
+    // Opaque over the tabs, yet your own picture shows here too: the same one, cropped the same way.
+    Box(Modifier.fillMaxSize().background(Ink.Background)) {
+        Backdrop()
+        Column(
             Modifier
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .tappable(onClick = onBack)
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
         ) {
-            Icon(AppIcons.Back, null, tint = Ink.Text)
-            Text(back, style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
-        }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            LargeTitle(title)
-            content()
-            Spacer(Modifier.height(32.dp))
+            Row(
+                Modifier
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .tappable(onClick = onBack)
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcons.Back, null, tint = Ink.Text)
+                Text(back, style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
+            }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                LargeTitle(title)
+                content()
+                Spacer(Modifier.height(32.dp))
+            }
         }
     }
 }
@@ -151,7 +154,7 @@ private fun Note(text: String) {
     )
 }
 
-/** Settings: the account, the theme, the language, help, and which Echo this is. */
+/** Settings: the account, the theme, your own background, the language, help, and which Echo this is. */
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit, cloud: CloudSync? = null, login: Login? = null) {
     val context = LocalContext.current
@@ -171,6 +174,10 @@ fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit, cloud: CloudSync? =
             onSelect = { Settings.setTheme(context, ThemeMode.entries[it]) },
             modifier = Modifier.padding(horizontal = ScreenPadding),
         )
+
+        SectionTitle(S.backdropTitle)
+        BackdropRow()
+        Note(S.backdropHint)
 
         SectionTitle(S.language)
         // One field with the current language. Tapped, it opens downward right where the finger

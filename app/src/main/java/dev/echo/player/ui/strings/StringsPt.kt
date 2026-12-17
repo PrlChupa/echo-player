@@ -163,4 +163,10 @@ object PtStrings : Strings() {
     override val importOpen = "Abrir"
     override val importClose = "Concluído"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "Fundo"
+    override val backdropHint = "Uma imagem sua atrás do app"
+    override val backdropChoose = "Escolher…"
+    override val backdropRemove = "Remover"
+    // endregion backdrop
 }

@@ -163,4 +163,10 @@ object DeStrings : Strings() {
     override val importOpen = "Öffnen"
     override val importClose = "Fertig"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "Hintergrund"
+    override val backdropHint = "Ein eigenes Bild hinter der App"
+    override val backdropChoose = "Auswählen…"
+    override val backdropRemove = "Entfernen"
+    // endregion backdrop
 }

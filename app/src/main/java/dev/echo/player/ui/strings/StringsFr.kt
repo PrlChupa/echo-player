@@ -163,4 +163,10 @@ object FrStrings : Strings() {
     override val importOpen = "Ouvrir"
     override val importClose = "Terminé"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "Arrière-plan"
+    override val backdropHint = "Votre propre image derrière l’app"
+    override val backdropChoose = "Choisir…"
+    override val backdropRemove = "Retirer"
+    // endregion backdrop
 }

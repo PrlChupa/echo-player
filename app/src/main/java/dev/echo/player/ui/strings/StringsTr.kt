@@ -163,4 +163,10 @@ object TrStrings : Strings() {
     override val importOpen = "Aç"
     override val importClose = "Tamam"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "Arka plan"
+    override val backdropHint = "Uygulamanın arkasında kendi resminiz"
+    override val backdropChoose = "Seç…"
+    override val backdropRemove = "Kaldır"
+    // endregion backdrop
 }

@@ -163,4 +163,10 @@ object ItStrings : Strings() {
     override val importOpen = "Apri"
     override val importClose = "Fatto"
     // endregion import
+    // region backdrop
+    override val backdropTitle = "Sfondo"
+    override val backdropHint = "Una tua immagine dietro l’app"
+    override val backdropChoose = "Scegli…"
+    override val backdropRemove = "Rimuovi"
+    // endregion backdrop
 }

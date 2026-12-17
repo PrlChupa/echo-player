@@ -144,4 +144,23 @@ object TrStrings : Strings() {
     override val lyricsNotFound = "Şarkı sözü bulunamadı"
     override val lyricsInstrumental = "Enstrümantal"
     override val lyricsSource = "Sözler: LRCLIB"
+    // region import
+    override val importFromLink = "Bağlantıdan içe aktar"
+    override val importTitle = "Çalma listesini içe aktar"
+    override val importHint = "Spotify veya Yandex Music’teki bir çalma listesinin ya da albümün bağlantısı — Echo bu şarkıları YouTube Music’te bulur"
+    override val importStart = "İçe aktar"
+    override val importBadLink = "Bu bir Spotify veya Yandex Music çalma listesi ya da albüm bağlantısı değil"
+    override val importOpening = "Çalma listesi açılıyor…"
+    override val importNotFound = "Çalma listesi bulunamadı. Gizliyse herkese açık yap"
+    override val importUnavailable = "Çalma listesi yüklenemedi. Bağlantını kontrol et"
+    override val importEmpty = "Çalma listesinde şarkı yok"
+    override val importNothingFound = "Şarkıların hiçbiri YouTube Music’te bulunamadı"
+    override fun importFound(found: Int, total: Int) = "$total şarkıdan $found tanesi bulundu"
+    override val importDone = "Çalma listesi hazır"
+    override fun importMissing(n: Int) = "Bulunamadı: $n"
+    override fun importAndMore(n: Int) = "ve $n tane daha"
+    override fun importPartial(shown: Int, total: Int) = "Giriş yapmadan $total şarkının yalnızca ilk $shown tanesi görünür"
+    override val importOpen = "Aç"
+    override val importClose = "Tamam"
+    // endregion import
 }

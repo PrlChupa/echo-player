@@ -144,4 +144,23 @@ object KoStrings : Strings() {
     override val lyricsNotFound = "가사를 찾을 수 없습니다"
     override val lyricsInstrumental = "연주곡"
     override val lyricsSource = "가사: LRCLIB"
+    // region import
+    override val importFromLink = "링크로 가져오기"
+    override val importTitle = "플레이리스트 가져오기"
+    override val importHint = "Spotify 또는 Yandex Music의 플레이리스트나 앨범 링크 — Echo가 YouTube Music에서 같은 곡을 찾아요"
+    override val importStart = "가져오기"
+    override val importBadLink = "Spotify 또는 Yandex Music의 플레이리스트나 앨범 링크가 아니에요"
+    override val importOpening = "플레이리스트 여는 중…"
+    override val importNotFound = "플레이리스트를 찾을 수 없어요. 비공개라면 공개로 바꿔 주세요"
+    override val importUnavailable = "플레이리스트를 불러오지 못했어요. 연결을 확인해 주세요"
+    override val importEmpty = "플레이리스트에 곡이 없어요"
+    override val importNothingFound = "YouTube Music에서 곡을 하나도 찾지 못했어요"
+    override fun importFound(found: Int, total: Int) = "${total}곡 중 ${found}곡 찾음"
+    override val importDone = "플레이리스트 완성"
+    override fun importMissing(n: Int) = "찾지 못한 곡: ${n}"
+    override fun importAndMore(n: Int) = "외 ${n}곡"
+    override fun importPartial(shown: Int, total: Int) = "로그인하지 않으면 ${total}곡 중 처음 ${shown}곡만 보여요"
+    override val importOpen = "열기"
+    override val importClose = "완료"
+    // endregion import
 }

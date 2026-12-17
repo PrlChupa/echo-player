@@ -144,4 +144,23 @@ object EnStrings : Strings() {
     override val lyricsNotFound = "No lyrics found"
     override val lyricsInstrumental = "Instrumental"
     override val lyricsSource = "Lyrics: LRCLIB"
+    // region import
+    override val importFromLink = "Import from link"
+    override val importTitle = "Import playlist"
+    override val importHint = "A link to a playlist or album on Spotify or Yandex Music — Echo will find those songs on YouTube Music"
+    override val importStart = "Import"
+    override val importBadLink = "That’s not a link to a Spotify or Yandex Music playlist or album"
+    override val importOpening = "Opening the playlist…"
+    override val importNotFound = "Playlist not found. If it’s private, make it public first"
+    override val importUnavailable = "Couldn’t load the playlist. Check your connection"
+    override val importEmpty = "The playlist has no songs"
+    override val importNothingFound = "None of the songs were found on YouTube Music"
+    override fun importFound(found: Int, total: Int) = "Found $found of $total"
+    override val importDone = "Playlist ready"
+    override fun importMissing(n: Int) = "Not found: $n"
+    override fun importAndMore(n: Int) = "and $n more"
+    override fun importPartial(shown: Int, total: Int) = "Without signing in, only the first $shown of $total songs are visible"
+    override val importOpen = "Open"
+    override val importClose = "Done"
+    // endregion import
 }

@@ -1,0 +1,98 @@
+{
+ "invocationInfo": {
+  "req-id": "x"
+ },
+ "result": {
+  "owner": {
+   "login": "music-blog",
+   "name": "Яндекс Музыка"
+  },
+  "playlistUuid": "047288d9-5187-42a2-1a8a-7b6e6bbd88b3",
+  "kind": 2011,
+  "title": "Верните мой 2011",
+  "trackCount": 4,
+  "visibility": "public",
+  "tracks": [
+   {
+    "id": 5407127,
+    "originalIndex": 0,
+    "track": {
+     "id": "5407127",
+     "title": "Price Tag",
+     "version": "Acoustic Version",
+     "durationMs": 198650,
+     "artists": [
+      {
+       "id": 360102,
+       "name": "Jessie J",
+       "various": false
+      }
+     ],
+     "albums": [
+      {
+       "id": 2808862,
+       "title": "Who You Are"
+      }
+     ],
+     "available": true
+    }
+   },
+   {
+    "id": 2687712,
+    "originalIndex": 1,
+    "track": {
+     "id": "2687712",
+     "title": "Titanium",
+     "version": "feat. Sia",
+     "durationMs": 246180,
+     "artists": [
+      {
+       "id": 452,
+       "name": "David Guetta",
+       "various": false
+      },
+      {
+       "id": 6043,
+       "name": "Sia",
+       "various": false
+      }
+     ],
+     "albums": [
+      {
+       "id": 657006,
+       "title": "Nothing but the Beat"
+      }
+     ],
+     "available": true
+    }
+   },
+   {
+    "id": 25684531,
+    "originalIndex": 2,
+    "track": {
+     "id": "25684531",
+     "title": "Прованс",
+     "durationMs": 204750,
+     "artists": [
+      {
+       "id": 219036,
+       "name": "Ёлка",
+       "various": false
+      }
+     ],
+     "albums": [
+      {
+       "id": 336848,
+       "title": "Точки расставлены"
+      }
+     ],
+     "available": true
+    }
+   },
+   {
+    "id": 123,
+    "originalIndex": 3
+   }
+  ]
+ }
+}

@@ -144,4 +144,23 @@ object ZhStrings : Strings() {
     override val lyricsNotFound = "未找到歌词"
     override val lyricsInstrumental = "纯音乐"
     override val lyricsSource = "歌词：LRCLIB"
+    // region import
+    override val importFromLink = "通过链接导入"
+    override val importTitle = "导入歌单"
+    override val importHint = "Spotify 或 Yandex Music 的歌单或专辑链接——Echo 会在 YouTube Music 上找到这些歌曲"
+    override val importStart = "导入"
+    override val importBadLink = "这不是 Spotify 或 Yandex Music 的歌单或专辑链接"
+    override val importOpening = "正在打开歌单…"
+    override val importNotFound = "找不到歌单。如果是私密歌单，请先设为公开"
+    override val importUnavailable = "无法加载歌单。请检查网络连接"
+    override val importEmpty = "歌单里没有歌曲"
+    override val importNothingFound = "在 YouTube Music 上一首也没找到"
+    override fun importFound(found: Int, total: Int) = "已找到 ${found} / ${total}"
+    override val importDone = "歌单已就绪"
+    override fun importMissing(n: Int) = "未找到：${n}"
+    override fun importAndMore(n: Int) = "还有 ${n} 首"
+    override fun importPartial(shown: Int, total: Int) = "未登录时只能看到 ${total} 首中的前 ${shown} 首"
+    override val importOpen = "打开"
+    override val importClose = "完成"
+    // endregion import
 }

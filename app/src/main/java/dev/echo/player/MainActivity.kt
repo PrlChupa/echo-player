@@ -100,6 +100,10 @@ import dev.echo.player.ui.DialogHost
 import dev.echo.player.ui.MiniPlayer
 import dev.echo.player.ui.Motion
 import dev.echo.player.ui.NameDialog
+import dev.echo.player.ui.ImportDialog
+import dev.echo.player.ui.ImportLinkRow
+import dev.echo.player.ui.ImportViewModel
+import dev.echo.player.data.ImportLink
 import dev.echo.player.ui.PlayerViewModel
 import dev.echo.player.ui.PlaylistActions
 import dev.echo.player.ui.PlaylistPicker
@@ -209,6 +213,7 @@ private fun AppRoot(
     search: SearchViewModel = viewModel(),
     player: PlayerViewModel = viewModel(),
     collection: CollectionViewModel = viewModel(),
+    imports: ImportViewModel = viewModel(),
 ) {
     val ps by player.state.collectAsStateWithLifecycle()
     val favorites by collection.favorites.collectAsStateWithLifecycle()
@@ -228,6 +233,9 @@ private fun AppRoot(
     var picking by remember { mutableStateOf<Track?>(null) }
     var naming by remember { mutableStateOf<Naming?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
+    // The playlist open on "Моё": here, so a finished import can open what it made.
+    var openPlaylist by rememberSaveable { mutableStateOf<String?>(null) }
+    val importStep by imports.importer.step.collectAsStateWithLifecycle()
 
     val actions = remember {
         TrackActions(
@@ -358,6 +366,8 @@ private fun AppRoot(
                                     onPlay = { tracks, i, shuffle -> player.playAll(tracks, i, shuffle) },
                                     onDownloadAll = onDownloadAll,
                                     onMoveFavorite = collection::moveFavorite,
+                                    openId = openPlaylist,
+                                    onOpenChange = { openPlaylist = it },
                                 )
                             }
                         }
@@ -485,11 +495,18 @@ private fun AppRoot(
                 initial = "",
                 confirm = S.create,
                 onConfirm = { name ->
-                    collection.createPlaylist(name, listOfNotNull(n.track))
                     naming = null
-                    say(if (n.track != null) S.playlistCreatedWithTrack else S.playlistCreated)
+                    // A Spotify or Yandex Music link pasted as the name: they meant to import it.
+                    if (n.track == null && ImportLink.parse(name) != null) {
+                        imports.importer.start(name.trim())
+                    } else {
+                        collection.createPlaylist(name, listOfNotNull(n.track))
+                        say(if (n.track != null) S.playlistCreatedWithTrack else S.playlistCreated)
+                    }
                 },
                 onDismiss = { naming = null },
+                // Only for an empty playlist: one made around a track has nothing to import.
+                extra = if (n.track == null) ({ ImportLinkRow { naming = null; imports.importer.open() } }) else null,
             )
             is Naming.Rename -> NameDialog(
                 title = S.rename,
@@ -500,6 +517,18 @@ private fun AppRoot(
             )
             null -> Unit
         }
+
+        ImportDialog(
+            step = importStep,
+            onStart = imports.importer::start,
+            onOpen = { id ->
+                imports.importer.close()
+                sheet.close()
+                tab = Tab.Mine.ordinal
+                openPlaylist = id
+            },
+            onClose = imports.importer::close,
+        )
 
         exitReport?.let { report ->
             EchoDialog(

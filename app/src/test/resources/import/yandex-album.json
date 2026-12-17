@@ -1,0 +1,79 @@
+{
+ "invocationInfo": {
+  "req-id": "x"
+ },
+ "result": {
+  "id": 336848,
+  "title": "Точки расставлены",
+  "trackCount": 3,
+  "artists": [
+   {
+    "id": 219036,
+    "name": "Ёлка"
+   }
+  ],
+  "volumes": [
+   [
+    {
+     "id": "25684531",
+     "title": "Прованс",
+     "durationMs": 204750,
+     "artists": [
+      {
+       "id": 219036,
+       "name": "Ёлка",
+       "various": false
+      }
+     ],
+     "albums": [
+      {
+       "id": 336848,
+       "title": "Точки расставлены"
+      }
+     ],
+     "available": true
+    },
+    {
+     "id": "43431112",
+     "title": "Бросай",
+     "durationMs": 184120,
+     "artists": [
+      {
+       "id": 219036,
+       "name": "Ёлка",
+       "various": false
+      }
+     ],
+     "albums": [
+      {
+       "id": 336848,
+       "title": "Точки расставлены"
+      }
+     ],
+     "available": true
+    }
+   ],
+   [
+    {
+     "id": "43431117",
+     "title": "Цепи - ленты",
+     "durationMs": 233940,
+     "artists": [
+      {
+       "id": 219036,
+       "name": "Ёлка",
+       "various": false
+      }
+     ],
+     "albums": [
+      {
+       "id": 336848,
+       "title": "Точки расставлены"
+      }
+     ],
+     "available": true
+    }
+   ]
+  ]
+ }
+}

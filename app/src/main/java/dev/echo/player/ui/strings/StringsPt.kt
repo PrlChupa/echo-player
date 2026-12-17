@@ -144,4 +144,23 @@ object PtStrings : Strings() {
     override val lyricsNotFound = "Letra não encontrada"
     override val lyricsInstrumental = "Instrumental"
     override val lyricsSource = "Letra: LRCLIB"
+    // region import
+    override val importFromLink = "Importar por link"
+    override val importTitle = "Importar playlist"
+    override val importHint = "Um link para uma playlist ou álbum do Spotify ou Yandex Music — o Echo vai encontrar essas músicas no YouTube Music"
+    override val importStart = "Importar"
+    override val importBadLink = "Isso não é um link para uma playlist ou álbum do Spotify ou Yandex Music"
+    override val importOpening = "Abrindo a playlist…"
+    override val importNotFound = "Playlist não encontrada. Se for privada, torne-a pública"
+    override val importUnavailable = "Não foi possível carregar a playlist. Verifique sua conexão"
+    override val importEmpty = "A playlist não tem músicas"
+    override val importNothingFound = "Nenhuma música foi encontrada no YouTube Music"
+    override fun importFound(found: Int, total: Int) = "$found de $total encontradas"
+    override val importDone = "Playlist pronta"
+    override fun importMissing(n: Int) = "Não encontradas: $n"
+    override fun importAndMore(n: Int) = "e mais $n"
+    override fun importPartial(shown: Int, total: Int) = "Sem entrar na conta, só aparecem as primeiras $shown de $total músicas"
+    override val importOpen = "Abrir"
+    override val importClose = "Concluído"
+    // endregion import
 }

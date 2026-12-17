@@ -148,4 +148,24 @@ abstract class Strings {
     abstract val lyricsInstrumental: String
     /** Credit under the words: where they come from. */
     abstract val lyricsSource: String
+    // region import
+    /** Copying a playlist from Spotify or Yandex Music by its link (see data/PlaylistImport.kt). */
+    abstract val importFromLink: String
+    abstract val importTitle: String
+    abstract val importHint: String
+    abstract val importStart: String
+    abstract val importBadLink: String
+    abstract val importOpening: String
+    abstract val importNotFound: String
+    abstract val importUnavailable: String
+    abstract val importEmpty: String
+    abstract val importNothingFound: String
+    abstract fun importFound(found: Int, total: Int): String
+    abstract val importDone: String
+    abstract fun importMissing(n: Int): String
+    abstract fun importAndMore(n: Int): String
+    abstract fun importPartial(shown: Int, total: Int): String
+    abstract val importOpen: String
+    abstract val importClose: String
+    // endregion import
 }

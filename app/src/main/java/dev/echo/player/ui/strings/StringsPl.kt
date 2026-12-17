@@ -151,4 +151,23 @@ object PlStrings : Strings() {
     override val lyricsNotFound = "Nie znaleziono tekstu"
     override val lyricsInstrumental = "Instrumentalny"
     override val lyricsSource = "Tekst: LRCLIB"
+    // region import
+    override val importFromLink = "Importuj z linku"
+    override val importTitle = "Import playlisty"
+    override val importHint = "Link do playlisty lub albumu w Spotify albo Yandex Music — Echo znajdzie te utwory w YouTube Music"
+    override val importStart = "Importuj"
+    override val importBadLink = "To nie jest link do playlisty ani albumu Spotify lub Yandex Music"
+    override val importOpening = "Otwieram playlistę…"
+    override val importNotFound = "Nie znaleziono playlisty. Jeśli jest prywatna, udostępnij ją"
+    override val importUnavailable = "Nie udało się wczytać playlisty. Sprawdź połączenie"
+    override val importEmpty = "Playlista nie ma utworów"
+    override val importNothingFound = "Żadnego utworu nie znaleziono w YouTube Music"
+    override fun importFound(found: Int, total: Int) = "Znaleziono $found z $total"
+    override val importDone = "Playlista gotowa"
+    override fun importMissing(n: Int) = "Nie znaleziono: $n"
+    override fun importAndMore(n: Int) = "i jeszcze $n"
+    override fun importPartial(shown: Int, total: Int) = "Bez logowania widać tylko pierwsze $shown z $total utworów"
+    override val importOpen = "Otwórz"
+    override val importClose = "Gotowe"
+    // endregion import
 }

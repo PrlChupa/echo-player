@@ -514,8 +514,10 @@ fun CollectionScreen(
     onPlay: (List<Track>, Int, Boolean) -> Unit,
     onDownloadAll: (List<Track>) -> Unit,
     onMoveFavorite: (Int, Int) -> Unit,
+    /** The open playlist, kept by the caller so a finished import can open its playlist. */
+    openId: String?,
+    onOpenChange: (String?) -> Unit,
 ) {
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val open = playlists.firstOrNull { it.id == openId }
 
     AnimatedContent(
@@ -535,7 +537,7 @@ fun CollectionScreen(
         if (playlist != null) {
             androidx.activity.compose.BackHandler {
                 dev.echo.player.Journal.log("назад: закрываю плейлист")
-                openId = null
+                onOpenChange(null)
             }
             PlaylistScreen(
                 playlist = playlist,
@@ -544,7 +546,7 @@ fun CollectionScreen(
                 downloads = downloads,
                 actions = actions,
                 playlistActions = playlistActions,
-                onBack = { openId = null },
+                onBack = { onOpenChange(null) },
                 onPlay = onPlay,
                 onDownloadAll = onDownloadAll,
             )
@@ -556,7 +558,7 @@ fun CollectionScreen(
                 downloads = downloads,
                 actions = actions,
                 onCreatePlaylist = playlistActions.create,
-                onOpen = { openId = it },
+                onOpen = onOpenChange,
                 onPlay = onPlay,
                 onDownloadAll = onDownloadAll,
                 onMoveFavorite = onMoveFavorite,
@@ -883,6 +885,8 @@ fun NameDialog(
     confirm: String,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
+    /** Under the field: another way to the same end, like importing a playlist by link. */
+    extra: (@Composable () -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf(initial) }
     val submit = { if (name.isNotBlank()) onConfirm(name) }
@@ -895,6 +899,10 @@ fun NameDialog(
         },
     ) {
         DialogField(value = name, onValueChange = { name = it }, placeholder = S.playlistName, onSubmit = submit)
+        if (extra != null) {
+            Spacer(Modifier.height(8.dp))
+            extra()
+        }
     }
 }
 

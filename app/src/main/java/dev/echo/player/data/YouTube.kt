@@ -11,6 +11,9 @@ import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.search.SearchExtractor
+import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
+import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamHelper
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -55,22 +58,52 @@ object YouTube {
     }
 
     /**
+     * Set once YouTube Music answered "no results" twice in a row to searches plain YouTube had
+     * results for: that is how it says it isn't available in this country (Russia, for one).
+     * From then on searches go straight to YouTube, without first waiting for that empty answer.
+     */
+    @Volatile
+    internal var musicUnavailable = false
+    private val musicMisses = java.util.concurrent.atomic.AtomicInteger()
+
+    /**
      * Searches YouTube Music songs first. Where YouTube Music is unavailable it answers
      * "no results", so plain YouTube video search is the fallback.
      */
     fun search(query: String): SearchPage {
-        val songs = runCatching { searchWith(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
-            .getOrNull()
-        if (songs != null && songs.tracks.isNotEmpty()) return songs
-        return try {
-            searchWith(query, YoutubeSearchQueryHandlerFactory.VIDEOS)
-        } catch (e: SearchExtractor.NothingFoundException) {
-            // For some queries YouTube shows signed-out users only "Confirm your age: these
-            // results may be inappropriate" instead of results, and NewPipe reports that as
-            // nothing found. The same query with "music" added is not gated.
-            if (query.contains(" music", ignoreCase = true)) throw e
-            searchWith("$query music", YoutubeSearchQueryHandlerFactory.VIDEOS)
+        if (!musicUnavailable) {
+            val songs = runCatching { searchWith(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
+            val found = songs.getOrNull()
+            if (found != null && found.tracks.isNotEmpty()) {
+                musicMisses.set(0)
+                return found
+            }
+            val videos = searchVideos(query)
+            if (found != null && videos.tracks.isNotEmpty() && musicMisses.incrementAndGet() >= 2) {
+                musicUnavailable = true
+            }
+            return videos
         }
+        return searchVideos(query)
+    }
+
+    private fun searchVideos(query: String): SearchPage = try {
+        searchWith(query, YoutubeSearchQueryHandlerFactory.VIDEOS)
+    } catch (e: SearchExtractor.NothingFoundException) {
+        // For some queries YouTube shows signed-out users only "Confirm your age: these
+        // results may be inappropriate" instead of results, and NewPipe reports that as
+        // nothing found. The same query with "music" added is not gated.
+        if (query.contains(" music", ignoreCase = true)) throw e
+        searchWith("$query music", YoutubeSearchQueryHandlerFactory.VIDEOS)
+    }
+
+    /**
+     * Asks YouTube once, in the background, for what every later call needs first (its current
+     * client versions), so the first search or track after launch doesn't wait for it.
+     */
+    fun warmUp() {
+        runCatching { YoutubeParsingHelper.getClientVersion() }
+        if (!musicUnavailable) runCatching { YoutubeParsingHelper.getYoutubeMusicClientVersion() }
     }
 
     private fun searchWith(query: String, filter: String): SearchPage {
@@ -154,18 +187,49 @@ object YouTube {
         val now = System.currentTimeMillis()
         audioUrls[id]?.takeIf { it.expiresAt > now }?.let { return it.url }
 
+        val url = runCatching { quickAudioUrl(id) }.getOrNull() ?: fullAudioUrl(id)
+        val expire = Regex("[?&]expire=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()
+        val expiresAt = (expire?.times(1000) ?: (now + FALLBACK_TTL_MS)) - EXPIRY_MARGIN_MS
+        audioUrls[id] = CachedUrl(url, expiresAt)
+        return url
+    }
+
+    /**
+     * The audio link from the one answer that carries it. NewPipe's full lookup ([fullAudioUrl])
+     * asks YouTube five times in a row, for the page's details and comments too; this asks twice,
+     * which on a slow mobile connection is seconds sooner. Null when the answer isn't what's
+     * expected, and the full lookup takes over.
+     */
+    internal fun quickAudioUrl(id: String): String? {
+        val cpn = YoutubeParsingHelper.generateContentPlaybackNonce()
+        val response = YoutubeStreamHelper.getVisionOsPlayerResponse(
+            NewPipe.getPreferredContentCountry(), NewPipe.getPreferredLocalization(), id, cpn,
+        )
+        val status = response.getObject("playabilityStatus").getString("status")
+        if (status != null && !status.equals("ok", ignoreCase = true)) return null
+        if (response.getObject("videoDetails").getString("videoId") != id) return null
+        val formats = response.getObject("streamingData").getArray("adaptiveFormats")
+        val best = (0 until formats.size).map { formats.getObject(it) }
+            .filter { it.getString("mimeType", "").startsWith("audio/") && it.has("url") }
+            // Dubbed tracks of the same video: only the original voice, like the full lookup.
+            .filter { !it.has("audioTrack") || it.getObject("audioTrack").getBoolean("audioIsDefault", false) }
+            // The same stream with its loud and quiet parts evened out: the plain one sounds as made.
+            .filter { !it.getBoolean("isDrc", false) }
+            .maxByOrNull { if (it.getInt("averageBitrate") > 0) it.getInt("averageBitrate") else it.getInt("bitrate") }
+            ?: return null
+        val url = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(id, best.getString("url"))
+        return "$url&cpn=$cpn"
+    }
+
+    /** NewPipe's whole lookup of the video: slower, but it knows every way YouTube answers. */
+    private fun fullAudioUrl(id: String): String {
         val info = StreamInfo.getInfo(service, "https://www.youtube.com/watch?v=$id")
         val stream = info.audioStreams
             .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
             .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
             .maxByOrNull { if (it.averageBitrate > 0) it.averageBitrate else it.bitrate }
             ?: throw ExtractionException("У трека нет аудиопотока")
-
-        val url = stream.content
-        val expire = Regex("[?&]expire=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()
-        val expiresAt = (expire?.times(1000) ?: (now + FALLBACK_TTL_MS)) - EXPIRY_MARGIN_MS
-        audioUrls[id] = CachedUrl(url, expiresAt)
-        return url
+        return stream.content
     }
 
     fun invalidate(id: String) {

@@ -33,6 +33,7 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var crossfader: Crossfader
+    private lateinit var prefetch: Prefetch
     // Each player's levels tap, so only the track the session shows drives the wave card's bars.
     private val sinks = HashMap<ExoPlayer, LevelsAudioSink>()
 
@@ -91,7 +92,8 @@ class PlaybackService : MediaSessionService() {
         Journal.log("сервис: создан")
         val taste = TasteListener(app)
         val wave = WaveExtender(app)
-        val listeners = listOf(JournalListener, RecoveryListener { active }, taste, wave)
+        prefetch = Prefetch(app, scope) { active }
+        val listeners = listOf(JournalListener, RecoveryListener { active }, taste, wave, prefetch)
         listeners.forEach(player::addListener)
 
         crossfader = Crossfader(
@@ -111,6 +113,7 @@ class PlaybackService : MediaSessionService() {
                 session?.player = to
                 // The wave's queue moved with the new player; top it up as a track change would.
                 wave.maybeExtend()
+                prefetch.update()
             },
             heardToEnd = { item -> taste.count(Media.track(item), completed = true, skipped = false) },
         )
@@ -146,6 +149,7 @@ class PlaybackService : MediaSessionService() {
         Journal.log("сервис: уничтожен")
         // Listens recorded in the last moments are still waiting for the debounced save.
         (application as EchoApp).library.flush()
+        prefetch.release()
         scope.cancel()
         session?.run {
             crossfader.release()

@@ -125,5 +125,7 @@ class EchoApp : Application() {
         // The mixes are started now, not when the home screen first asks: by the time it shows,
         // the fresh ones are often already there. Off the main thread, since it reads the library.
         appScope.launch { mixes.ensure() }
+        // What the first search or track would otherwise wait for, asked while the screen opens.
+        appScope.launch(Dispatchers.IO) { YouTube.warmUp() }
     }
 }

@@ -128,6 +128,12 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val result = withContext(Dispatchers.IO) { YouTube.search(q) }
                 page = result
+                // The top results are the likeliest to be played: their audio links get looked
+                // up now, so the one tapped starts without that wait.
+                viewModelScope.launch(Dispatchers.IO) {
+                    result.tracks.distinctBy(Track::id).take(PREPARED_RESULTS)
+                        .forEach { runCatching { YouTube.audioUrl(it.id) } }
+                }
                 _state.update {
                     it.copy(
                         results = result.tracks.distinctBy(Track::id),
@@ -194,5 +200,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val SUGGEST_PAUSE_MS = 120L
+        /** How many of the top search results get their audio links looked up ahead of a tap. */
+        const val PREPARED_RESULTS = 3
     }
 }

@@ -11,11 +11,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import dev.echo.player.EchoApp
+import dev.echo.player.Settings
 import dev.echo.player.data.LyricsState
 import dev.echo.player.data.Track
 import dev.echo.player.data.WaveQueue
 import dev.echo.player.playback.Media
 import dev.echo.player.playback.PlaybackService
+import dev.echo.player.playback.RepeatChoice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +37,7 @@ data class PlayerUiState(
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val shuffle: Boolean = false,
-    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val repeatMode: Int = RepeatChoice.DEFAULT,
     val error: String? = null,
     val waveActive: Boolean = false,
     val waveLoading: Boolean = false,
@@ -138,9 +140,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun playAll(tracks: List<Track>, startIndex: Int, shuffle: Boolean = false) {
         echo.wave.stop()
         startQueue(tracks, startIndex, shuffle)
-        // A list (favorites, a playlist, search results) goes round: after the last track comes
-        // the first. Only "off" is upgraded; a chosen "repeat one" stays.
-        withController { if (it.repeatMode == Player.REPEAT_MODE_OFF) it.repeatMode = Player.REPEAT_MODE_ALL }
+        // A list (favorites, a playlist, search results) plays in the mode picked last, kept between
+        // launches: round and round until the button says otherwise. The wave may have left it off.
+        val picked = Settings.repeat(getApplication())
+        withController { it.repeatMode = RepeatChoice.forQueue(picked, wave = false) }
     }
 
     private fun startQueue(tracks: List<Track>, startIndex: Int, shuffle: Boolean) = withController {
@@ -169,7 +172,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 onEmpty(S.waveFailed)
             } else {
                 startQueue(batch, 0, shuffle = false)
-                withController { it.repeatMode = Player.REPEAT_MODE_OFF }
+                // The wave grows at its end, so it never goes round; the picked mode isn't touched
+                // and comes back with the next list.
+                withController { it.repeatMode = RepeatChoice.forQueue(Settings.repeat(getApplication()), wave = true) }
             }
         }
     }
@@ -245,12 +250,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
 
+    /** Only a press of the button is remembered, never the mode the wave forces on the player. */
     fun cycleRepeat() = withController {
-        it.repeatMode = when (it.repeatMode) {
-            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
-        }
+        val mode = RepeatChoice.next(it.repeatMode)
+        it.repeatMode = mode
+        Settings.setRepeat(getApplication(), mode)
     }
 
     override fun onCleared() {

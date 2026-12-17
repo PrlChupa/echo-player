@@ -18,6 +18,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import dev.echo.player.EchoApp
 import dev.echo.player.Journal
 import dev.echo.player.MainActivity
+import dev.echo.player.Settings
 import dev.echo.player.data.WaveQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,8 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        // The repeat mode picked last time is there from the start, so the button shows it after a restart.
+        player.repeatMode = Settings.repeat(this)
         Journal.log("сервис: создан")
         player.addListener(JournalListener)
         player.addListener(RecoveryListener(player))

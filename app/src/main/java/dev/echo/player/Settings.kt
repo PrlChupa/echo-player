@@ -1,6 +1,7 @@
 package dev.echo.player
 
 import android.content.Context
+import dev.echo.player.playback.RepeatChoice
 import dev.echo.player.ui.Ink
 import dev.echo.player.ui.Lang
 import dev.echo.player.ui.Language
@@ -31,5 +32,13 @@ object Settings {
     fun setLanguage(context: Context, language: Language) {
         Lang.current = language
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("language", language.code).apply()
+    }
+
+    /** The repeat mode picked with the repeat button, as Media3 counts it; until picked, the whole list. */
+    fun repeat(context: Context): Int =
+        RepeatChoice.load(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("repeat", null))
+
+    fun setRepeat(context: Context, mode: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("repeat", RepeatChoice.save(mode)).apply()
     }
 }

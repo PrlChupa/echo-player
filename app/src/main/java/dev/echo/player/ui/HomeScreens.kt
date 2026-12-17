@@ -332,6 +332,7 @@ fun ListenScreen(
     onTogglePlay: () -> Unit,
     onPlay: (List<Track>, Int) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenProfile: () -> Unit,
     showWaveHint: Boolean = true,
     /** "Твои миксы" under the wave card; none while there is no store (or too little history). */
     mixes: MixStore? = null,
@@ -348,7 +349,11 @@ fun ListenScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = LocalBottomInset.current),
     ) {
-        LargeTitle(S.listen, trailing = { SettingsButton(onOpenSettings) })
+        LargeTitle(S.listen, trailing = {
+            // You, then the settings: the two ways out of "Listen", side by side at the top.
+            ProfileButton(onOpenProfile)
+            SettingsButton(onOpenSettings)
+        })
 
         Column(
             Modifier

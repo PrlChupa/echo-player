@@ -178,4 +178,17 @@ abstract class Strings {
     abstract val backdropChoose: String
     abstract val backdropRemove: String
     // endregion backdrop
+    // region profile
+    abstract val profile: String
+    abstract val profilePhotoChoose: String
+    abstract val profilePhotoChange: String
+    abstract val profilePhotoRemove: String
+    abstract val profilePhotoFailed: String
+    abstract val profileNameHint: String
+    abstract val profileYourMusic: String
+    abstract val profileTopArtists: String
+    abstract val profileNoListens: String
+    /** The word under a count: "прослушиваний" under 5, "listens" under 5. */
+    abstract fun profileListensWord(n: Int): String
+    // endregion profile
 }

@@ -171,4 +171,16 @@ object EsStrings : Strings() {
     override val backdropChoose = "Elegir…"
     override val backdropRemove = "Quitar"
     // endregion backdrop
+    // region profile
+    override val profile = "Perfil"
+    override val profilePhotoChoose = "Elegir foto"
+    override val profilePhotoChange = "Cambiar foto"
+    override val profilePhotoRemove = "Quitar"
+    override val profilePhotoFailed = "No se pudo abrir esa imagen"
+    override val profileNameHint = "¿Cómo te llamas?"
+    override val profileYourMusic = "Tu música"
+    override val profileTopArtists = "Lo que más escuchas"
+    override val profileNoListens = "Escucha algo hasta el final y aquí aparecerán tus artistas"
+    override fun profileListensWord(n: Int) = if (n == 1) "escucha" else "escuchas"
+    // endregion profile
 }

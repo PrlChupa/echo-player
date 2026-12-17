@@ -171,4 +171,16 @@ object ZhStrings : Strings() {
     override val backdropChoose = "选择…"
     override val backdropRemove = "移除"
     // endregion backdrop
+    // region profile
+    override val profile = "个人资料"
+    override val profilePhotoChoose = "选择照片"
+    override val profilePhotoChange = "更换照片"
+    override val profilePhotoRemove = "移除"
+    override val profilePhotoFailed = "无法打开这张图片"
+    override val profileNameHint = "你叫什么名字"
+    override val profileYourMusic = "你的音乐"
+    override val profileTopArtists = "最常听"
+    override val profileNoListens = "完整听完一首歌，你的歌手就会出现在这里"
+    override fun profileListensWord(n: Int) = "次播放"
+    // endregion profile
 }

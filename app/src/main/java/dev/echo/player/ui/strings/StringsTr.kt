@@ -171,4 +171,16 @@ object TrStrings : Strings() {
     override val backdropChoose = "Seç…"
     override val backdropRemove = "Kaldır"
     // endregion backdrop
+    // region profile
+    override val profile = "Profil"
+    override val profilePhotoChoose = "Fotoğraf seç"
+    override val profilePhotoChange = "Fotoğrafı değiştir"
+    override val profilePhotoRemove = "Kaldır"
+    override val profilePhotoFailed = "Bu resim açılamadı"
+    override val profileNameHint = "Adın ne"
+    override val profileYourMusic = "Müziğin"
+    override val profileTopArtists = "En çok dinlediklerin"
+    override val profileNoListens = "Bir şeyi sonuna kadar dinle, sanatçıların burada görünecek"
+    override fun profileListensWord(n: Int) = "dinleme"
+    // endregion profile
 }

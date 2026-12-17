@@ -65,9 +65,6 @@ import dev.echo.player.reportBody
 import dev.echo.player.reportTitle
 import dev.echo.player.telegramText
 import dev.echo.player.telegramUrl
-import dev.echo.player.sync.Account
-import dev.echo.player.sync.CloudSync
-import dev.echo.player.sync.Login
 import kotlinx.coroutines.launch
 
 /** The settings button in the header of "Listen": three mixer faders, the way a music app says "settings". */
@@ -80,7 +77,7 @@ fun SettingsButton(onClick: () -> Unit) {
 
 /** A page pushed over the tabs: a back link, a large title, then [content] that scrolls. */
 @Composable
-private fun Page(title: String, back: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun Page(title: String, back: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onBack)
     // Opaque over the tabs, yet your own picture shows here too: the same one, cropped the same way.
     Box(Modifier.fillMaxSize().background(Ink.Background)) {
@@ -112,7 +109,7 @@ private fun Page(title: String, back: String, onBack: () -> Unit, content: @Comp
 
 /** Rows grouped on one raised card, separated by hairlines, like iOS settings. */
 @Composable
-private fun Group(content: @Composable ColumnScope.() -> Unit) {
+internal fun Group(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .padding(horizontal = ScreenPadding)
@@ -125,7 +122,7 @@ private fun Group(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun SettingRow(text: String, onClick: () -> Unit, detail: String? = null, trailing: ImageVector? = AppIcons.Chevron, divider: Boolean = true) {
+internal fun SettingRow(text: String, onClick: () -> Unit, detail: String? = null, trailing: ImageVector? = AppIcons.Chevron, divider: Boolean = true) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -145,7 +142,7 @@ private fun SettingRow(text: String, onClick: () -> Unit, detail: String? = null
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
@@ -154,19 +151,14 @@ private fun Note(text: String) {
     )
 }
 
-/** Settings: the account, the theme, your own background, the language, help, and which Echo this is. */
+/** Settings: the theme, your own background, the language, help, and which Echo this is. */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit, cloud: CloudSync? = null, login: Login? = null) {
+fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     }
     Page(title = S.settings, back = S.listen, onBack = onBack) {
-        if (cloud != null && login != null) {
-            SectionTitle(S.account)
-            AccountSection(cloud, login)
-        }
-
         SectionTitle(S.theme)
         Segmented(
             options = listOf(S.themeDark, S.themeLight, S.themeSystem),
@@ -370,99 +362,3 @@ fun ReportScreen(onBack: () -> Unit, playerError: String?, crash: String?, say: 
         }
     }
 }
-
-/**
- * Optional sign-in. Signed out: two ways in, GitHub or a link by mail. Signed in: who, how the
- * sync is going, and a way out (the library stays on the phone either way).
- */
-@Composable
-private fun AccountSection(cloud: CloudSync, login: Login) {
-    val account by cloud.account.collectAsState()
-    val step by login.step.collectAsState()
-    val scope = rememberCoroutineScope()
-    var askEmail by rememberSaveable { mutableStateOf(false) }
-    when (val a = account) {
-        is Account.SignedIn -> {
-            Group {
-                // Who it is stays on this screen only: never in the journal or a report.
-                SettingRow(a.email ?: S.signedIn, onClick = {}, trailing = null)
-                SettingRow(S.syncNow, onClick = { if (!a.syncing) scope.launch { cloud.syncNow() } }, trailing = null)
-                SettingRow(S.signOut, onClick = { login.cancel(); scope.launch { cloud.signOut() } }, trailing = null, divider = false)
-            }
-            Note(
-                when {
-                    a.syncing -> S.syncing
-                    a.failed -> S.syncFailed
-                    a.syncedAt != null -> S.syncedAt(clockTime(a.syncedAt))
-                    else -> S.syncWaiting
-                },
-            )
-        }
-        is Account.SignedOut -> {
-            when (val s = step) {
-                is Login.Step.InBrowser, is Login.Step.LinkSent, is Login.Step.Finishing -> Group {
-                    Text(
-                        when (s) {
-                            is Login.Step.LinkSent -> S.linkSent(s.email)
-                            is Login.Step.Finishing -> S.signingIn
-                            else -> S.finishInBrowser
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Ink.TextSecondary,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                    if (s !is Login.Step.Finishing) {
-                        HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = Ink.Hairline)
-                        SettingRow(S.cancel, onClick = login::cancel, trailing = null, divider = false)
-                    }
-                }
-                else -> Group {
-                    SettingRow(S.signInGitHub, onClick = login::withGitHub)
-                    SettingRow(S.signInEmail, onClick = { askEmail = true }, divider = false)
-                }
-            }
-            Note(
-                when {
-                    step is Login.Step.Failed -> S.loginFailed((step as Login.Step.Failed).reason)
-                    a.expired -> S.accountExpired
-                    else -> S.accountHint
-                },
-            )
-        }
-    }
-    if (askEmail) {
-        EmailDialog(
-            onSend = { email -> askEmail = false; login.withEmail(email) },
-            onDismiss = { askEmail = false },
-        )
-    }
-}
-
-/** Asks for the address the sign-in link goes to. */
-@Composable
-private fun EmailDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
-    var email by rememberSaveable { mutableStateOf("") }
-    val valid = email.contains('@')
-    val send = { if (valid) onSend(email) }
-    EchoDialog(
-        title = S.signInEmail,
-        onDismiss = onDismiss,
-        buttons = {
-            CancelButton(onDismiss)
-            CapsuleButton(S.sendLink, null, primary = true, enabled = valid, onClick = send)
-        },
-    ) {
-        DialogField(
-            value = email,
-            onValueChange = { email = it.trim() },
-            placeholder = S.emailPlaceholder,
-            onSubmit = send,
-            keyboard = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
-        )
-    }
-}
-
-/** "21:40": the time of day, as the phone shows it. */
-private fun clockTime(millis: Long): String =
-    java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-        .format(java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()))

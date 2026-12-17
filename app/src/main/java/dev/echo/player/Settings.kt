@@ -6,10 +6,11 @@ import dev.echo.player.ui.BackdropImage
 import dev.echo.player.ui.Ink
 import dev.echo.player.ui.Lang
 import dev.echo.player.ui.Language
+import dev.echo.player.ui.Me
 import dev.echo.player.ui.ThemeMode
 
 /**
- * The look and the language, remembered between launches. [init] puts them in place before
+ * The look, the language and your profile, remembered between launches. [init] puts them in place before
  * anything is drawn; the setters switch them at once and keep the choice.
  */
 object Settings {
@@ -20,6 +21,19 @@ object Settings {
         Ink.mode = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.Dark
         Lang.current = Language.of(prefs.getString("language", null)) ?: Language.ofSystem()
         BackdropImage.path = prefs.getString("backdrop", null)
+        Me.name = prefs.getString("profileName", null).orEmpty()
+        Me.avatar = prefs.getString("avatar", null)
+        Me.avatarId = prefs.getString("avatarId", null)
+        Me.changedAt = prefs.getLong("profileChangedAt", 0L)
+        // Every change to the profile, here or taken from the account, is written at once.
+        Me.persist = {
+            prefs.edit()
+                .putString("profileName", Me.name)
+                .putString("avatar", Me.avatar)
+                .putString("avatarId", Me.avatarId)
+                .putLong("profileChangedAt", Me.changedAt)
+                .apply()
+        }
     }
 
     /** Whether a language was picked by hand; until then Echo follows the phone. */

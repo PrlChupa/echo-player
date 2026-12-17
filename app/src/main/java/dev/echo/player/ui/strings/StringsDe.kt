@@ -171,4 +171,16 @@ object DeStrings : Strings() {
     override val backdropChoose = "Auswählen…"
     override val backdropRemove = "Entfernen"
     // endregion backdrop
+    // region profile
+    override val profile = "Profil"
+    override val profilePhotoChoose = "Foto wählen"
+    override val profilePhotoChange = "Foto ändern"
+    override val profilePhotoRemove = "Entfernen"
+    override val profilePhotoFailed = "Dieses Bild ließ sich nicht öffnen"
+    override val profileNameHint = "Wie heißt du"
+    override val profileYourMusic = "Deine Musik"
+    override val profileTopArtists = "Am meisten hörst du"
+    override val profileNoListens = "Hör etwas bis zum Ende – dann erscheinen hier deine Künstler"
+    override fun profileListensWord(n: Int) = if (n == 1) "Wiedergabe" else "Wiedergaben"
+    // endregion profile
 }

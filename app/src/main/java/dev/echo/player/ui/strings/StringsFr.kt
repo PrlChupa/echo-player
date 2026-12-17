@@ -171,4 +171,16 @@ object FrStrings : Strings() {
     override val backdropChoose = "Choisir…"
     override val backdropRemove = "Retirer"
     // endregion backdrop
+    // region profile
+    override val profile = "Profil"
+    override val profilePhotoChoose = "Choisir une photo"
+    override val profilePhotoChange = "Changer de photo"
+    override val profilePhotoRemove = "Retirer"
+    override val profilePhotoFailed = "Impossible d'ouvrir cette image"
+    override val profileNameHint = "Comment tu t'appelles"
+    override val profileYourMusic = "Ta musique"
+    override val profileTopArtists = "Ce que tu écoutes le plus"
+    override val profileNoListens = "Écoute un titre jusqu'au bout et tes artistes apparaîtront ici"
+    override fun profileListensWord(n: Int) = if (n <= 1) "écoute" else "écoutes"
+    // endregion profile
 }

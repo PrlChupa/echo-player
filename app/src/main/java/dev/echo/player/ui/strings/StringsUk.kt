@@ -179,4 +179,21 @@ object UkStrings : Strings() {
     override val backdropChoose = "Вибрати…"
     override val backdropRemove = "Прибрати"
     // endregion backdrop
+    // region profile
+    override val profile = "Профіль"
+    override val profilePhotoChoose = "Вибрати фото"
+    override val profilePhotoChange = "Змінити фото"
+    override val profilePhotoRemove = "Прибрати"
+    override val profilePhotoFailed = "Не вдалося відкрити це зображення"
+    override val profileNameHint = "Як тебе звати"
+    override val profileYourMusic = "Твоя музика"
+    override val profileTopArtists = "Найчастіше слухаєш"
+    override val profileNoListens = "Дослухай щось до кінця — тут з'являться твої виконавці"
+    override fun profileListensWord(n: Int) = when {
+        n % 100 in 11..14 -> "прослуховувань"
+        n % 10 == 1 -> "прослуховування"
+        n % 10 in 2..4 -> "прослуховування"
+        else -> "прослуховувань"
+    }
+    // endregion profile
 }

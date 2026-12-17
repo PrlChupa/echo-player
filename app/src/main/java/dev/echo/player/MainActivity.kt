@@ -85,6 +85,7 @@ import dev.echo.player.ui.EchoTheme
 import dev.echo.player.ui.FullPlayer
 import dev.echo.player.ui.Ink
 import dev.echo.player.ui.LaunchIntro
+import dev.echo.player.ui.ProfileScreen
 import dev.echo.player.ui.ReportScreen
 import dev.echo.player.ui.S
 import dev.echo.player.ui.SettingsScreen
@@ -200,7 +201,7 @@ private enum class Tab(val icon: ImageVector) {
 }
 
 /** A page over the tabs; deeper pages come later in the list. */
-private enum class Page { Settings, Report }
+private enum class Page { Profile, Settings, Report }
 
 /** Something to name: a new playlist (optionally starting with a track) or an existing one. */
 private sealed interface Naming {
@@ -273,14 +274,14 @@ private fun AppRoot(
     val context = androidx.compose.ui.platform.LocalContext.current
     val app = context.applicationContext as EchoApp
     var exitReport by remember { mutableStateOf(ExitReport.consume(context)) }
-    // Pages pushed over everything: settings, and the problem report reached from there.
+    // Pages pushed over everything: your profile, settings, and the problem report reached from there.
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     var reportCrash by rememberSaveable { mutableStateOf<String?>(null) }
     var intro by rememberSaveable { mutableStateOf(true) }
     AskToRunUnrestricted(playing = ps.isPlaying)
-    // Back from the browser with a sign-in: its outcome shows in settings, wherever Echo was.
+    // Back from the browser with a sign-in: its outcome shows in the profile, where the account lives.
     val loginStep by app.login.step.collectAsStateWithLifecycle()
-    LaunchedEffect(loginStep) { if (loginStep is dev.echo.player.sync.Login.Step.Finishing) page = Page.Settings }
+    LaunchedEffect(loginStep) { if (loginStep is dev.echo.player.sync.Login.Step.Finishing) page = Page.Profile }
     LaunchedEffect(ps.current == null) { if (ps.current == null) sheet.close() }
     // "Back" steps out one level at a time, like other music apps: the player closes first,
     // then any other tab returns to "Слушать", and only from there Echo goes to the background
@@ -382,6 +383,7 @@ private fun AppRoot(
                                                 onTogglePlay = player::togglePlay,
                                                 onPlay = { tracks, i -> player.playAll(tracks, i) },
                                                 onOpenSettings = { page = Page.Settings },
+                                                onOpenProfile = { page = Page.Profile },
                                                 showWaveHint = showWaveHint,
                                                 mixes = app.mixes,
                                                 onOpenMix = { openMix = it },
@@ -485,11 +487,15 @@ private fun AppRoot(
                     label = "page",
                 ) { shown ->
                     when (shown) {
+                        Page.Profile -> ProfileScreen(
+                            onBack = { page = null },
+                            stats = stats,
+                            cloud = app.cloud,
+                            login = app.login,
+                        )
                         Page.Settings -> SettingsScreen(
                             onBack = { page = null },
                             onReport = { reportCrash = null; page = Page.Report },
-                            cloud = app.cloud,
-                            login = app.login,
                         )
                         Page.Report -> ReportScreen(
                             // Opened from the crash window or the footer, it goes back to where it came from.

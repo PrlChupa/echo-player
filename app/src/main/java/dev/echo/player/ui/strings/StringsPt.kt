@@ -171,4 +171,16 @@ object PtStrings : Strings() {
     override val backdropChoose = "Escolher…"
     override val backdropRemove = "Remover"
     // endregion backdrop
+    // region profile
+    override val profile = "Perfil"
+    override val profilePhotoChoose = "Escolher foto"
+    override val profilePhotoChange = "Trocar foto"
+    override val profilePhotoRemove = "Remover"
+    override val profilePhotoFailed = "Não foi possível abrir essa imagem"
+    override val profileNameHint = "Como você se chama"
+    override val profileYourMusic = "Sua música"
+    override val profileTopArtists = "O que você mais ouve"
+    override val profileNoListens = "Ouça algo até o fim e seus artistas aparecerão aqui"
+    override fun profileListensWord(n: Int) = if (n == 1) "reprodução" else "reproduções"
+    // endregion profile
 }

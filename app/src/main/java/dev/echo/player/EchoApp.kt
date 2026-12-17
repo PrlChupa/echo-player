@@ -20,6 +20,7 @@ import dev.echo.player.playback.ChunkedDataSource
 import dev.echo.player.playback.Downloads
 import dev.echo.player.playback.Media
 import dev.echo.player.sync.CloudSync
+import dev.echo.player.ui.DeviceProfile
 import dev.echo.player.sync.Login
 import dev.echo.player.sync.PendingLogin
 import dev.echo.player.sync.SessionFile
@@ -83,7 +84,11 @@ class EchoApp : Application() {
 
     /** Optional account: signed in, favorites and playlists follow the listener between devices. */
     val cloud by lazy {
-        CloudSync(library, supabase, SessionFile(File(filesDir, "account.json")), appScope).apply {
+        CloudSync(
+            library, supabase, SessionFile(File(filesDir, "account.json")), appScope,
+            // Name and avatar too: the same on every device, the newest edit wins.
+            profile = DeviceProfile(filesDir),
+        ).apply {
             onError = { Journal.log("синхронизация: не удалась: ${it.javaClass.simpleName}: ${it.message}") }
         }
     }

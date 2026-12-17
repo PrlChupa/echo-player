@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +37,22 @@ sealed interface Account {
     ) : Account
 }
 
+/** The profile on this device: when it was last edited ([changedAt], 0: never since sync came). */
+data class LocalProfileState(val name: String, val avatarId: String?, val changedAt: Long)
+
+/** This device's side of the profile; the app knows where its name and picture live. */
+interface LocalProfile {
+    /** Fires after every edit here (a name typed, a picture chosen or removed). */
+    val edits: Flow<Any?>
+    fun current(): LocalProfileState
+    /** The picture to keep in the account: a JPEG; null if there is none (or it's gone). */
+    fun avatarForUpload(): ByteArray?
+    /** Takes the account's profile: [avatar] is the new picture, or null to keep this one when [avatarId] is the same. */
+    fun adopt(name: String, avatarId: String?, avatar: ByteArray?, changedAt: Long)
+    /** A first profile from the sign-in service: [name] and [picture] where this one is still empty. Counts as an edit. */
+    fun startFrom(name: String?, picture: ByteArray?)
+}
+
 /**
  * Keeps [library] the same on every device the listener signed in on. Signing in is optional:
  * signed out, nothing here runs and the library just lives on this device.
@@ -54,6 +71,9 @@ class CloudSync(
     private val clock: () -> Long = System::currentTimeMillis,
     private val every: Long = 3 * 60_000L,
     private val settle: Long = 1_500L,
+    /** The profile, kept in the account too: the newest edit wins. Null: only the library syncs. */
+    private val profile: LocalProfile? = null,
+    private val profileApi: ProfileApi? = api as? ProfileApi,
 ) {
     private val mutex = Mutex()
     private var session: Session? = store.load()
@@ -81,6 +101,13 @@ class CloudSync(
             while (true) {
                 delay(every)
                 syncNow()
+            }
+        }
+        profile?.let { local ->
+            scope.launch {
+                local.edits.debounce(settle).collect {
+                    mutex.withLock { if (session != null) syncProfile() }
+                }
             }
         }
     }
@@ -124,6 +151,60 @@ class CloudSync(
                 onError(e)
                 _account.value = if (session == null) Account.SignedOut(expired = true) else now.copy(syncing = false, failed = true)
             }
+            if (outcome.isSuccess) syncProfile()
+        }
+    }
+
+    /** Brings the profile and the account's copy together. Never fails the library's sync: errors only go to [onError]. */
+    private suspend fun syncProfile() {
+        val local = profile ?: return
+        val api = profileApi ?: return
+        if (session == null) return
+        runCatching { withContext(io) { exchangeProfile(local, api) } }.onFailure { e ->
+            // 404: the profiles table isn't in the database yet (profiles.sql not run). Nothing to do until it is.
+            if (!(e is CloudException && e.status == 404)) onError(e)
+        }
+    }
+
+    private fun exchangeProfile(local: LocalProfile, api: ProfileApi) {
+        val remote = authorized { api.fetchProfile(it) }
+        var mine = local.current()
+
+        // Edited later on another device: take that.
+        if (remote != null && remote.changedAt > mine.changedAt) {
+            val newPicture = remote.avatarId != null && remote.avatarId != mine.avatarId
+            val picture = if (newPicture) authorized { api.fetchAvatar(it) } else null
+            local.adopt(remote.name, if (newPicture && picture == null) null else remote.avatarId, picture, remote.changedAt)
+            return
+        }
+
+        // This account has no profile yet: an empty one starts from GitHub's name and avatar.
+        if (remote == null) {
+            val s = session ?: return
+            val name = s.name?.takeIf { mine.name.isBlank() }
+            val pictureUrl = s.picture?.takeIf { mine.avatarId == null }
+            if (name != null || pictureUrl != null) {
+                val picture = pictureUrl?.let { url -> runCatching { api.download(url) }.onFailure(onError).getOrNull() }
+                if (name != null || picture != null) {
+                    local.startFrom(name, picture)
+                    mine = local.current()
+                }
+            }
+            if (mine.name.isBlank() && mine.avatarId == null) return // nothing worth keeping
+        }
+
+        // Edited here since (or never sent): send it, the picture only when it changed.
+        if (remote == null || mine.changedAt > remote.changedAt) {
+            val withAvatar = remote == null || mine.avatarId != remote.avatarId
+            val picture = if (withAvatar && mine.avatarId != null) local.avatarForUpload() else null
+            val sent = RemoteProfile(
+                name = mine.name,
+                avatarId = if (picture == null) null else mine.avatarId,
+                // A profile from before sync has no time: the smallest, so any real edit elsewhere wins.
+                changedAt = mine.changedAt.coerceAtLeast(1),
+            )
+            val userId = session?.userId ?: return
+            authorized { api.saveProfile(it, userId, sent, withAvatar, picture) }
         }
     }
 

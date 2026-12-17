@@ -171,4 +171,16 @@ object JaStrings : Strings() {
     override val backdropChoose = "選択…"
     override val backdropRemove = "削除"
     // endregion backdrop
+    // region profile
+    override val profile = "プロフィール"
+    override val profilePhotoChoose = "写真を選ぶ"
+    override val profilePhotoChange = "写真を変更"
+    override val profilePhotoRemove = "削除"
+    override val profilePhotoFailed = "この画像を開けませんでした"
+    override val profileNameHint = "あなたの名前"
+    override val profileYourMusic = "あなたの音楽"
+    override val profileTopArtists = "よく聴くアーティスト"
+    override val profileNoListens = "曲を最後まで聴くと、ここにアーティストが表示されます"
+    override fun profileListensWord(n: Int) = "回再生"
+    // endregion profile
 }

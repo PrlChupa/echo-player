@@ -178,4 +178,20 @@ object PlStrings : Strings() {
     override val backdropChoose = "Wybierz…"
     override val backdropRemove = "Usuń"
     // endregion backdrop
+    // region profile
+    override val profile = "Profil"
+    override val profilePhotoChoose = "Wybierz zdjęcie"
+    override val profilePhotoChange = "Zmień zdjęcie"
+    override val profilePhotoRemove = "Usuń"
+    override val profilePhotoFailed = "Nie udało się otworzyć tego obrazu"
+    override val profileNameHint = "Jak masz na imię"
+    override val profileYourMusic = "Twoja muzyka"
+    override val profileTopArtists = "Najczęściej słuchasz"
+    override val profileNoListens = "Posłuchaj czegoś do końca, a pojawią się tu twoi wykonawcy"
+    override fun profileListensWord(n: Int) = when {
+        n == 1 -> "odsłuchanie"
+        n % 10 in 2..4 && n % 100 !in 12..14 -> "odsłuchania"
+        else -> "odsłuchań"
+    }
+    // endregion profile
 }

@@ -2,6 +2,7 @@ package dev.echo.player
 
 import android.content.Context
 import dev.echo.player.playback.RepeatChoice
+import dev.echo.player.playback.TrackFade
 import dev.echo.player.ui.BackdropImage
 import dev.echo.player.ui.Ink
 import dev.echo.player.ui.Lang
@@ -56,6 +57,14 @@ object Settings {
 
     fun setRepeat(context: Context, mode: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("repeat", RepeatChoice.save(mode)).apply()
+    }
+
+    /** The smooth transition between tracks, in seconds (see playback/Crossfade.kt); off (0) until picked. */
+    fun crossfade(context: Context): Int =
+        TrackFade.load(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("crossfade", 0))
+
+    fun setCrossfade(context: Context, seconds: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("crossfade", seconds).apply()
     }
 
     /** Your own picture behind the app (a file Echo keeps), or null for plain. */

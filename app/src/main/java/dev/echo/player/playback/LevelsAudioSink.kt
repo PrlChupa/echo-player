@@ -15,6 +15,9 @@ import java.nio.ByteOrder
 @UnstableApi
 class LevelsAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     private val analyzer = LevelAnalyzer()
+
+    /** Off for the track fading out under a crossfade: the bars follow only the one coming in. */
+    @Volatile var publishing = true
     private var channels = 0
     private var pcm16 = false
     private var mono = FloatArray(4096)
@@ -30,7 +33,7 @@ class LevelsAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         // A buffer the speaker couldn't take yet comes back again with the same time: read it once.
-        if (pcm16 && channels > 0 && presentationTimeUs != lastBufferTimeUs && Levels.watchers.get() > 0) {
+        if (publishing && pcm16 && channels > 0 && presentationTimeUs != lastBufferTimeUs && Levels.watchers.get() > 0) {
             lastBufferTimeUs = presentationTimeUs
             runCatching { listen(buffer, presentationTimeUs) }
         }
@@ -52,7 +55,7 @@ class LevelsAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
 
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
         val position = super.getCurrentPositionUs(sourceEnded)
-        if (position != AudioSink.CURRENT_POSITION_NOT_SET) analyzer.heard(position)
+        if (publishing && position != AudioSink.CURRENT_POSITION_NOT_SET) analyzer.heard(position)
         return position
     }
 

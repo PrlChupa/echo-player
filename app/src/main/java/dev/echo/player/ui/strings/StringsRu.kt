@@ -196,4 +196,10 @@ object RuStrings : Strings() {
         else -> "прослушиваний"
     }
     // endregion profile
+    // region crossfade
+    override val crossfade = "Плавный переход"
+    override val crossfadeHint = "Конец трека плавно перетекает в начало следующего"
+    override val crossfadeOff = "Выкл"
+    override fun crossfadeSeconds(n: Int) = "${n} с"
+    // endregion crossfade
 }

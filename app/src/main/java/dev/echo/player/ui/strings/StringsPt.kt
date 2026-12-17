@@ -183,4 +183,10 @@ object PtStrings : Strings() {
     override val profileNoListens = "Ouça algo até o fim e seus artistas aparecerão aqui"
     override fun profileListensWord(n: Int) = if (n == 1) "reprodução" else "reproduções"
     // endregion profile
+    // region crossfade
+    override val crossfade = "Transição suave"
+    override val crossfadeHint = "O fim de uma faixa se funde suavemente com o início da próxima"
+    override val crossfadeOff = "Não"
+    override fun crossfadeSeconds(n: Int) = "${n} s"
+    // endregion crossfade
 }

@@ -32,6 +32,12 @@ class PlaybackService : MediaSessionService() {
 
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var crossfader: Crossfader
+    // Each player's levels tap, so only the track the session shows drives the wave card's bars.
+    private val sinks = HashMap<ExoPlayer, LevelsAudioSink>()
+
+    /** The player the session shows; another one only between crossfades (see [Crossfader]). */
+    private val active: ExoPlayer get() = crossfader.active
 
     override fun onCreate() {
         super.onCreate()
@@ -47,34 +53,67 @@ class PlaybackService : MediaSessionService() {
             .setUpstreamDataSourceFactory(recent)
             .setCacheWriteDataSinkFactory(null)
 
-        // The sound goes through LevelsAudioSink, which tells the wave card how loud each band is.
-        val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
-            override fun buildAudioSink(
-                context: android.content.Context,
-                enableFloatOutput: Boolean,
-                enableAudioTrackPlaybackParams: Boolean,
-            ): androidx.media3.exoplayer.audio.AudioSink? =
-                super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)?.let(::LevelsAudioSink)
-        }
-        val player = ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(offlineFirst))
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                /* handleAudioFocus = */ true,
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
+        val music = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        // Built the same way for the session's player and the crossfade's spare; only the session's
+        // takes audio focus, or the two would take it from each other and pause.
+        fun build(main: Boolean): ExoPlayer {
+            var levels: LevelsAudioSink? = null
+            // The sound goes through LevelsAudioSink, which tells the wave card how loud each band is.
+            val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+                override fun buildAudioSink(
+                    context: android.content.Context,
+                    enableFloatOutput: Boolean,
+                    enableAudioTrackPlaybackParams: Boolean,
+                ): androidx.media3.exoplayer.audio.AudioSink? =
+                    super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
+                        ?.let(::LevelsAudioSink)
+                        ?.also { levels = it }
+            }
+            val built = ExoPlayer.Builder(this, renderers)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(offlineFirst))
+                .setAudioAttributes(music, /* handleAudioFocus = */ main)
+                .setHandleAudioBecomingNoisy(main)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .build()
+            levels?.let {
+                it.publishing = main
+                sinks[built] = it
+            }
+            return built
+        }
+
+        val player = build(main = true)
         // The repeat mode picked last time is there from the start, so the button shows it after a restart.
         player.repeatMode = Settings.repeat(this)
         Journal.log("сервис: создан")
-        player.addListener(JournalListener)
-        player.addListener(RecoveryListener(player))
-        player.addListener(TasteListener(app))
-        player.addListener(WaveExtender(app, player))
+        val taste = TasteListener(app)
+        val wave = WaveExtender(app)
+        val listeners = listOf(JournalListener, RecoveryListener { active }, taste, wave)
+        listeners.forEach(player::addListener)
+
+        crossfader = Crossfader(
+            scope = scope,
+            first = player,
+            makeSpare = { build(main = false) },
+            settingMs = { Settings.crossfade(this) * 1000L },
+            handOver = { from, to ->
+                listeners.forEach { from.removeListener(it); to.addListener(it) }
+                // Focus moves before the new one plays: let go first, so it isn't taken from ourselves.
+                from.setAudioAttributes(music, false)
+                from.setHandleAudioBecomingNoisy(false)
+                to.setAudioAttributes(music, true)
+                to.setHandleAudioBecomingNoisy(true)
+                sinks[from]?.publishing = false
+                sinks[to]?.publishing = true
+                session?.player = to
+                // The wave's queue moved with the new player; top it up as a track change would.
+                wave.maybeExtend()
+            },
+            heardToEnd = { item -> taste.count(Media.track(item), completed = true, skipped = false) },
+        )
 
         val openApp = PendingIntent.getActivity(
             this, 0,
@@ -109,6 +148,7 @@ class PlaybackService : MediaSessionService() {
         (application as EchoApp).library.flush()
         scope.cancel()
         session?.run {
+            crossfader.release()
             player.release()
             release()
         }
@@ -159,7 +199,8 @@ class PlaybackService : MediaSessionService() {
      * A stream URL can expire or get rejected mid-queue. Retry each track once with a fresh URL,
      * then skip to the next one instead of stopping the whole queue.
      */
-    private class RecoveryListener(private val player: ExoPlayer) : Player.Listener {
+    private class RecoveryListener(private val active: () -> ExoPlayer) : Player.Listener {
+        private val player get() = active()
         private var retriedId: String? = null
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -198,6 +239,10 @@ class PlaybackService : MediaSessionService() {
             val completed = autoNext || (length > 0 && heard >= length * 6 / 10)
             val skipped = !completed && heard < SKIP_MS
 
+            count(track, completed, skipped)
+        }
+
+        fun count(track: dev.echo.player.data.Track, completed: Boolean, skipped: Boolean) {
             app.library.recordListen(track, completed, skipped)
             if (app.wave.active.value) app.wave.onListened(track, completed, skipped)
         }
@@ -208,7 +253,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** While "My wave" plays, keeps a few tracks queued ahead. */
-    private inner class WaveExtender(private val app: EchoApp, private val player: ExoPlayer) : Player.Listener {
+    private inner class WaveExtender(private val app: EchoApp) : Player.Listener {
+        private val player get() = active
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = maybeExtend()
 
@@ -216,7 +262,7 @@ class PlaybackService : MediaSessionService() {
             if (playbackState == Player.STATE_ENDED) maybeExtend()
         }
 
-        private fun maybeExtend() {
+        fun maybeExtend() {
             if (!app.wave.active.value || app.wave.growing.value) return
             if (!WaveQueue.runningLow(player.mediaItemCount, player.currentMediaItemIndex)) return
             scope.launch {

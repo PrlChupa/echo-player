@@ -191,4 +191,10 @@ abstract class Strings {
     /** The word under a count: "прослушиваний" under 5, "listens" under 5. */
     abstract fun profileListensWord(n: Int): String
     // endregion profile
+    // region crossfade
+    abstract val crossfade: String
+    abstract val crossfadeHint: String
+    abstract val crossfadeOff: String
+    abstract fun crossfadeSeconds(n: Int): String
+    // endregion crossfade
 }

@@ -183,4 +183,10 @@ object KoStrings : Strings() {
     override val profileNoListens = "곡을 끝까지 들으면 여기에 아티스트가 나타나요"
     override fun profileListensWord(n: Int) = "회 재생"
     // endregion profile
+    // region crossfade
+    override val crossfade = "크로스페이드"
+    override val crossfadeHint = "곡의 끝이 다음 곡의 시작으로 부드럽게 이어집니다"
+    override val crossfadeOff = "끔"
+    override fun crossfadeSeconds(n: Int) = "${n}초"
+    // endregion crossfade
 }

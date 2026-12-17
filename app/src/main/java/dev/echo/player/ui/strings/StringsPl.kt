@@ -194,4 +194,10 @@ object PlStrings : Strings() {
         else -> "odsłuchań"
     }
     // endregion profile
+    // region crossfade
+    override val crossfade = "Płynne przejście"
+    override val crossfadeHint = "Koniec utworu płynnie przechodzi w początek następnego"
+    override val crossfadeOff = "Wył."
+    override fun crossfadeSeconds(n: Int) = "${n} s"
+    // endregion crossfade
 }

@@ -183,4 +183,10 @@ object DeStrings : Strings() {
     override val profileNoListens = "Hör etwas bis zum Ende – dann erscheinen hier deine Künstler"
     override fun profileListensWord(n: Int) = if (n == 1) "Wiedergabe" else "Wiedergaben"
     // endregion profile
+    // region crossfade
+    override val crossfade = "Überblenden"
+    override val crossfadeHint = "Das Ende eines Titels geht sanft in den Anfang des nächsten über"
+    override val crossfadeOff = "Aus"
+    override fun crossfadeSeconds(n: Int) = "${n} s"
+    // endregion crossfade
 }

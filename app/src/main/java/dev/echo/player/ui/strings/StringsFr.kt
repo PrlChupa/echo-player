@@ -183,4 +183,10 @@ object FrStrings : Strings() {
     override val profileNoListens = "Écoute un titre jusqu'au bout et tes artistes apparaîtront ici"
     override fun profileListensWord(n: Int) = if (n <= 1) "écoute" else "écoutes"
     // endregion profile
+    // region crossfade
+    override val crossfade = "Fondu enchaîné"
+    override val crossfadeHint = "La fin d’un morceau se fond doucement dans le début du suivant"
+    override val crossfadeOff = "Non"
+    override fun crossfadeSeconds(n: Int) = "${n} s"
+    // endregion crossfade
 }

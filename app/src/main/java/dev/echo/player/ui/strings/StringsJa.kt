@@ -183,4 +183,10 @@ object JaStrings : Strings() {
     override val profileNoListens = "曲を最後まで聴くと、ここにアーティストが表示されます"
     override fun profileListensWord(n: Int) = "回再生"
     // endregion profile
+    // region crossfade
+    override val crossfade = "クロスフェード"
+    override val crossfadeHint = "曲の終わりを次の曲の始まりへなめらかにつなげます"
+    override val crossfadeOff = "オフ"
+    override fun crossfadeSeconds(n: Int) = "${n}秒"
+    // endregion crossfade
 }

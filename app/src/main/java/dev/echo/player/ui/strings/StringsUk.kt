@@ -196,4 +196,10 @@ object UkStrings : Strings() {
         else -> "прослуховувань"
     }
     // endregion profile
+    // region crossfade
+    override val crossfade = "Плавний перехід"
+    override val crossfadeHint = "Кінець треку плавно перетікає в початок наступного"
+    override val crossfadeOff = "Вимк"
+    override fun crossfadeSeconds(n: Int) = "${n} с"
+    // endregion crossfade
 }

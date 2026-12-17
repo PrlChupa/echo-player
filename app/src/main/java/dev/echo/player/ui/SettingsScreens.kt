@@ -151,7 +151,7 @@ internal fun Note(text: String) {
     )
 }
 
-/** Settings: the theme, your own background, the language, help, and which Echo this is. */
+/** Settings: the theme, your own background, the crossfade, the language, help, and which Echo this is. */
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
     val context = LocalContext.current
@@ -170,6 +170,21 @@ fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
         SectionTitle(S.backdropTitle)
         BackdropRow()
         Note(S.backdropHint)
+
+        SectionTitle(S.crossfade)
+        var fade by remember { mutableStateOf(Settings.crossfade(context)) }
+        val fades = dev.echo.player.playback.TrackFade.choices
+        Segmented(
+            options = fades.map { if (it == 0) S.crossfadeOff else S.crossfadeSeconds(it) },
+            selected = fades.indexOf(fade).coerceAtLeast(0),
+            onSelect = {
+                fade = fades[it]
+                // The player reads it at every track ending, so the next one already goes this way.
+                Settings.setCrossfade(context, fade)
+            },
+            modifier = Modifier.padding(horizontal = ScreenPadding),
+        )
+        Note(S.crossfadeHint)
 
         SectionTitle(S.language)
         // One field with the current language. Tapped, it opens downward right where the finger

@@ -79,7 +79,9 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import dev.echo.player.data.Playlist
 import dev.echo.player.data.Track
+import dev.echo.player.data.artistToOpen
 import dev.echo.player.ui.AppIcons
+import dev.echo.player.ui.ArtistPages
 import dev.echo.player.ui.CollectionScreen
 import dev.echo.player.ui.CollectionViewModel
 import dev.echo.player.ui.ConfirmDialog
@@ -115,6 +117,7 @@ import dev.echo.player.ui.PlaylistPicker
 import dev.echo.player.ui.SearchScreen
 import dev.echo.player.ui.SearchViewModel
 import dev.echo.player.ui.TrackActions
+import dev.echo.player.ui.Trail
 import dev.echo.player.ui.glass
 import dev.echo.player.ui.rememberPlayerSheetState
 import dev.echo.player.ui.tappable
@@ -255,6 +258,8 @@ private fun AppRoot(
     var openPlaylist by rememberSaveable { mutableStateOf<String?>(null) }
     // The mix open on "Слушать", by its place in the row.
     var openMix by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Artist and album pages opened from one another, over whichever tab is selected.
+    var trail by rememberSaveable(stateSaver = Trail.Saver) { mutableStateOf(Trail()) }
     val importStep by imports.importer.step.collectAsStateWithLifecycle()
 
     val actions = remember {
@@ -270,6 +275,7 @@ private fun AppRoot(
             download = { collection.download(it); say(S.downloading) },
             removeDownload = { collection.removeDownload(it.id); say(S.downloadRemoved) },
             startWave = { player.startWaveFrom(it, onEmpty = say); say(S.trackWave(it.title)) },
+            goToArtist = { sheet.close(); trail = trail.artist(artistToOpen(it)) },
         )
     }
     val playlistActions = remember {
@@ -310,10 +316,6 @@ private fun AppRoot(
     BackHandler(enabled = !sheet.isOpen && tab != Tab.Listen.ordinal) {
         Journal.log("назад: вкладка ${Tab.entries[tab].label} → Слушать")
         tab = Tab.Listen.ordinal
-    }
-    BackHandler(enabled = sheet.isOpen) {
-        Journal.log("назад: сворачиваю плеер")
-        sheet.close()
     }
 
     val density = LocalDensity.current
@@ -435,6 +437,18 @@ private fun AppRoot(
                                 }
                             }
                         }
+                        ArtistPages(
+                            trail = trail,
+                            onTrail = { trail = it },
+                            backEnabled = !sheet.isOpen,
+                            player = player,
+                            playingId = ps.current?.mediaId,
+                            playing = ps.isPlaying,
+                            favoriteIds = favoriteIds,
+                            downloads = downloads,
+                            actions = actions,
+                            say = say,
+                        )
                     }
                     // Scroll edge: content fades out under the status bar instead of a hard line.
                     Box(
@@ -470,10 +484,15 @@ private fun AppRoot(
                             Spacer(Modifier.height(8.dp))
                         }
                     }
-                    TabBar(selected = tab, onSelect = { tab = it })
+                    TabBar(selected = tab, onSelect = { trail = Trail(); tab = it })
                 }
 
                 if (ps.current != null && sheet.visible) {
+                    // Added as the player shows, so it comes before the handlers of the pages under it.
+                    BackHandler(enabled = sheet.isOpen) {
+                        Journal.log("назад: сворачиваю плеер")
+                        sheet.close()
+                    }
                     val id = ps.current?.mediaId
                     FullPlayer(
                         s = ps,
@@ -592,6 +611,7 @@ private fun AppRoot(
             onOpen = { id ->
                 imports.importer.close()
                 sheet.close()
+                trail = Trail()
                 tab = Tab.Mine.ordinal
                 openPlaylist = id
             },

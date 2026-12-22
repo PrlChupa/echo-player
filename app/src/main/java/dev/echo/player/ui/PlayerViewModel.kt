@@ -65,6 +65,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     /** Looks [track]'s words up (disk, then LRCLIB) unless they're known or on their way. */
     fun requestLyrics(track: Track) = echo.lyrics.request(track)
 
+    /** Grows with every queue put on: who adds to one later can tell that it was replaced. */
+    var queueNumber = 0
+        private set
+
     private var controller: MediaController? = null
     private val pending = mutableListOf<(MediaController) -> Unit>()
 
@@ -144,6 +148,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun playAll(tracks: List<Track>, startIndex: Int, shuffle: Boolean = false) {
+        queueNumber++
         echo.wave.stop()
         startQueue(tracks, startIndex, shuffle)
         // A list (favorites, a playlist, search results) plays in the mode picked last, kept between
@@ -168,6 +173,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             onEmpty(S.waveNeedsHistory)
             return
         }
+        queueNumber++
         _state.update { it.copy(waveLoading = true) }
         viewModelScope.launch {
             val number = echo.wave.start()
@@ -192,6 +198,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
      * called when nothing like it could be found; the track itself goes on playing.
      */
     fun startWaveFrom(track: Track, onEmpty: (String) -> Unit) {
+        queueNumber++
         val number = echo.wave.start(from = track)
         // What comes next is asked for at once, before the player notices it runs low and asks too.
         viewModelScope.launch {
@@ -255,6 +262,27 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Puts [track], number [index] of a list whose songs ([order], ids) are still being found, in
+     * its place in the queue. False once queue [number] is gone and there is nowhere to put it.
+     */
+    fun insertFound(track: Track, order: List<String?>, index: Int, number: Int): Boolean {
+        if (number != queueNumber) return false
+        val c = controller ?: return false
+        val queued = List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId }
+        val at = QueuePlace.of(order, index, queued) ?: return false
+        if (track.id in queued) return true
+        // Playback may have run out before this one was found; carry on into it.
+        val resume = c.playbackState == Player.STATE_ENDED && at == c.currentMediaItemIndex + 1
+        c.addMediaItem(at, Media.item(track))
+        if (resume) {
+            c.seekTo(at, 0)
+            c.prepare()
+            c.play()
+        }
+        return true
+    }
+
     fun playNext(track: Track) = withController {
         if (it.mediaItemCount == 0) {
             startQueue(listOf(track), 0, shuffle = false)
@@ -295,6 +323,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun remove(index: Int) = withController { it.removeMediaItem(index) }
 
     fun clearQueue() = withController {
+        queueNumber++
         echo.wave.stop()
         it.stop()
         it.clearMediaItems()

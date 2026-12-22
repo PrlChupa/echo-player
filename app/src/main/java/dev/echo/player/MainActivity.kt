@@ -90,6 +90,7 @@ import dev.echo.player.ui.FullPlayer
 import dev.echo.player.ui.Ink
 import dev.echo.player.ui.LaunchIntro
 import dev.echo.player.ui.ProfileScreen
+import dev.echo.player.ui.RecapScreen
 import dev.echo.player.ui.ReportScreen
 import dev.echo.player.ui.S
 import dev.echo.player.ui.SettingsScreen
@@ -219,7 +220,7 @@ private enum class Tab(val icon: ImageVector) {
 }
 
 /** A page over the tabs; deeper pages come later in the list. */
-private enum class Page { Profile, Settings, Report }
+private enum class Page { Profile, Recap, Settings, Report }
 
 /** Something to name: a new playlist (optionally starting with a track) or an existing one. */
 private sealed interface Naming {
@@ -532,6 +533,18 @@ private fun AppRoot(
                             stats = stats,
                             cloud = app.cloud,
                             login = app.login,
+                            onRecap = { page = Page.Recap },
+                        )
+                        Page.Recap -> RecapScreen(
+                            months = app.library.months.collectAsStateWithLifecycle().value,
+                            player = ps,
+                            favorites = favorites,
+                            downloads = downloads,
+                            actions = actions,
+                            onBack = { page = Page.Profile },
+                            onPlay = { tracks, i -> player.playAll(tracks, i) },
+                            // The artist's page lies over the tabs, under this one.
+                            onArtist = { page = null; trail = trail.artist(it) },
                         )
                         Page.Settings -> SettingsScreen(
                             onBack = { page = null },

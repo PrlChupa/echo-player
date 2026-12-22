@@ -318,7 +318,10 @@ private fun PlayerTopBar(sheet: PlayerSheetState, onSwitchLook: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.size(44.dp))
+        // A veil, as under the look's button on the other side: the record's edge may be there.
+        Box(
+            Modifier.clip(RoundedCornerShape(16.dp)).background(if (vinyl) Ink.Background.copy(alpha = 0.6f) else Color.Transparent),
+        ) { SleepButton() }
         Box(Modifier.size(width = 88.dp, height = 44.dp).tappable { sheet.close() }, contentAlignment = Alignment.Center) {
             Box(
                 Modifier
@@ -507,6 +510,7 @@ fun FullPlayer(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { NowPlayingText(item, big = true, onArtist = { actions.goToArtist(Media.track(item)) }) }
+                    SleepButton()
                     LikeButton(item, favorite, actions, iconSize = 24)
                 }
                 LyricsPanel(Media.track(item), s, vm, Modifier.weight(1f).fillMaxWidth())

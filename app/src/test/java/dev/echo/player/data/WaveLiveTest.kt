@@ -25,6 +25,20 @@ class WaveLiveTest {
     private fun track(id: String, title: String, artist: String) = Track(id, title, artist, 240, null)
 
     @Test
+    fun aTracksWaveGoesOnFromOneTrack() = runBlocking {
+        val wave = Wave(Library(File.createTempFile("library", ".json").apply { delete() }), Random(42))
+        val from = track("xKpzH5bxYsk", "Группа Крови", "Виктор Цой")
+        wave.start(from)
+        val seen = mutableSetOf(from.id)
+        repeat(3) { n ->
+            val batch = wave.nextBatch()
+            println("TRACK WAVE batch ${n + 1} (${batch.size}): ${batch.take(6).map { it.artist + " - " + it.title }}")
+            assertTrue("batch ${n + 1} should have tracks", batch.size >= 5)
+            assertTrue(batch.all { seen.add(it.id) && it.durationSec <= YouTube.MAX_TRACK_SEC })
+        }
+    }
+
+    @Test
     fun buildsBatchesFromFavoritesWithoutRepeatsOrSkippedTracks() = runBlocking {
         val file = File.createTempFile("library", ".json").apply { delete() }
         val library = Library(file)

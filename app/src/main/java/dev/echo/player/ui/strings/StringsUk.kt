@@ -202,4 +202,25 @@ object UkStrings : Strings() {
     override val crossfadeOff = "Вимк"
     override fun crossfadeSeconds(n: Int) = "${n} с"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "Хвиля за треком"
+    override fun trackWave(title: String) = "Хвиля: $title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "Доступна версія $v"
+    override val updateNow = "Оновити"
+    override val whatsNew = "Що нового"
+    override val updateLater = "Пізніше"
+    override val checkUpdates = "Перевірити оновлення"
+    override val updateChecking = "Перевіряємо…"
+    override val updateLatest = "У тебе остання версія"
+    override val updateCheckFailed = "Не вдалося перевірити"
+    override fun updateDownloading(percent: Int) = "Завантаження оновлення… $percent%"
+    override val updateDownloadFailed = "Не вдалося завантажити. Спробуй ще раз"
+    override val updateNoChecksum = "Файл не має контрольної суми, ставити його небезпечно. Завантаж зі сторінки версії"
+    override val updateBadFile = "Файл не пройшов перевірку й видалений. Оновлення скасовано"
+    override val updateLaunchFailed = "Не вдалося запустити інсталятор"
+    override val autoUpdates = "Перевіряти оновлення автоматично"
+    override val autoUpdatesHint = "Echo іноді питає GitHub про нову версію. Більше нічого не надсилається"
+    // endregion updates
 }

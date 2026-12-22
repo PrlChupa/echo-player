@@ -239,8 +239,11 @@ fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
         SectionTitle(S.about)
         Group {
             SettingRow("Echo", onClick = {}, detail = S.version(version), trailing = null)
+            UpdateRows()
+            HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = Ink.Hairline)
             SettingRow(S.allVersions, onClick = { open(context, RELEASES_URL) }, divider = false)
         }
+        Note(S.autoUpdatesHint)
     }
 }
 

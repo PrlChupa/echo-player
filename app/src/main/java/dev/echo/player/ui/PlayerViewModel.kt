@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
@@ -40,6 +41,8 @@ data class PlayerUiState(
     val repeatMode: Int = RepeatChoice.DEFAULT,
     val error: String? = null,
     val waveActive: Boolean = false,
+    /** The track the wave was started from ("Волна по треку"); null for "My wave". */
+    val waveFrom: Track? = null,
     val waveLoading: Boolean = false,
     /** The wave is fetching its next stretch; the queue shows a spinner at its end. */
     val waveGrowing: Boolean = false,
@@ -88,6 +91,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             echo.wave.active.collect { active -> _state.update { it.copy(waveActive = active) } }
+        }
+        viewModelScope.launch {
+            echo.wave.from.collect { from -> _state.update { it.copy(waveFrom = from) } }
         }
         viewModelScope.launch {
             echo.wave.growing.collect { growing -> _state.update { it.copy(waveGrowing = growing) } }
@@ -164,9 +170,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
         _state.update { it.copy(waveLoading = true) }
         viewModelScope.launch {
-            echo.wave.start()
+            val number = echo.wave.start()
             val batch = runCatching { echo.wave.nextBatch() }.getOrDefault(emptyList())
             _state.update { it.copy(waveLoading = false) }
+            // Something else was put on while this was being picked: it stays.
+            if (!echo.wave.isCurrent(number)) return@launch
             if (batch.isEmpty()) {
                 echo.wave.stop()
                 onEmpty(S.waveFailed)
@@ -180,6 +188,61 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * "Волна по треку": [track] plays now, then an endless run of music like it. [onEmpty] is
+     * called when nothing like it could be found; the track itself goes on playing.
+     */
+    fun startWaveFrom(track: Track, onEmpty: (String) -> Unit) {
+        val number = echo.wave.start(from = track)
+        // What comes next is asked for at once, before the player notices it runs low and asks too.
+        viewModelScope.launch {
+            repeat(WAVE_TRIES) {
+                val batch = echo.wave.grow()
+                if (!echo.wave.isCurrent(number)) return@launch
+                if (batch != null) {
+                    withController { c -> append(c, batch) }
+                    return@launch
+                }
+                // Nothing: it failed, or an earlier fetch held the wave's only slot. Let it finish,
+                // and see whether the player has filled its queue meanwhile.
+                echo.wave.growing.first { !it }
+                delay(300)
+                if (!echo.wave.isCurrent(number) || (controller?.mediaItemCount ?: 0) > 1) return@launch
+            }
+            onEmpty(S.waveFailed)
+        }
+        withController { c ->
+            if (c.currentMediaItem?.mediaId == track.id) {
+                // Already playing: it goes on from where it is, only the queue around it changes.
+                c.shuffleModeEnabled = false
+                val at = c.currentMediaItemIndex
+                c.removeMediaItems(at + 1, c.mediaItemCount)
+                c.removeMediaItems(0, at)
+                if (c.playbackState == Player.STATE_IDLE) c.prepare()
+                if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
+                c.play()
+            } else {
+                startQueue(listOf(track), 0, shuffle = false)
+            }
+            c.repeatMode = RepeatChoice.forQueue(Settings.repeat(getApplication()), wave = true)
+        }
+    }
+
+    /** Adds the part of a wave's [batch] that isn't queued yet. */
+    private fun append(c: MediaController, batch: List<Track>) {
+        val queued = List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId }
+        val fresh = WaveQueue.fresh(batch, queued)
+        if (fresh.isEmpty()) return
+        // Playback may have run out while this fetch held the wave's only slot; carry on into the new tracks.
+        val ended = c.playbackState == Player.STATE_ENDED
+        c.addMediaItems(fresh.map(Media::item))
+        if (ended) {
+            c.seekTo(c.currentMediaItemIndex + 1, 0)
+            c.prepare()
+            c.play()
+        }
+    }
+
+    /**
      * The queue was scrolled near its end while "My wave" plays: fetch the next stretch now rather
      * than waiting for playback to run low, up to [WaveQueue.MAX_AHEAD] ahead. A failed fetch just
      * adds nothing; the next scroll to the end tries again.
@@ -188,18 +251,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (!echo.wave.active.value || echo.wave.growing.value) return@withController
         if (!WaveQueue.mayLoadMore(c.mediaItemCount, c.currentMediaItemIndex)) return@withController
         viewModelScope.launch {
-            val batch = echo.wave.grow() ?: return@launch
-            val queued = List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId }
-            val fresh = WaveQueue.fresh(batch, queued)
-            if (fresh.isEmpty()) return@launch
-            // Playback may have run out while this fetch held the wave's only slot; carry on into the new tracks.
-            val ended = c.playbackState == Player.STATE_ENDED
-            c.addMediaItems(fresh.map(Media::item))
-            if (ended) {
-                c.seekTo(c.currentMediaItemIndex + 1, 0)
-                c.prepare()
-                c.play()
-            }
+            append(c, echo.wave.grow() ?: return@launch)
         }
     }
 
@@ -264,5 +316,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             release()
         }
         controller = null
+    }
+
+    private companion object {
+        /** Fetches tried for the first stretch of a track's wave before saying it didn't work. */
+        const val WAVE_TRIES = 3
     }
 }

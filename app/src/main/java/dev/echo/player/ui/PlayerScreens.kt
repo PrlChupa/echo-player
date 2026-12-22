@@ -428,7 +428,20 @@ fun FullPlayer(
             }
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                NowPlayingText(item, big = true, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    NowPlayingText(item, big = true)
+                    // Which track this endless queue grew from.
+                    s.waveFrom?.takeIf { s.waveActive }?.let {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            S.trackWave(it.title),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Ink.TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 RoundControl(size = 44, onClick = {
                     if (!favorite) likePulse = true
                     actions.toggleFavorite(Media.track(item))
@@ -563,7 +576,13 @@ private fun QueueList(s: PlayerUiState, vm: PlayerViewModel) {
             Column(Modifier.weight(1f)) {
                 Text(S.queue, style = MaterialTheme.typography.titleLarge, color = Ink.Text)
                 Text(
-                    if (s.waveActive) S.myWaveOnTheGo else tracksCount(s.queue.size),
+                    when {
+                        s.waveActive && s.waveFrom != null -> S.trackWave(s.waveFrom.title)
+                        s.waveActive -> S.myWaveOnTheGo
+                        else -> tracksCount(s.queue.size)
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,
                     color = Ink.TextMuted,
                 )

@@ -15,11 +15,23 @@ import kotlin.random.Random
  * "My wave": an endless queue built from YouTube's similar-track mixes, seeded by
  * favorites, tracks heard to the end, and what goes down well during this session.
  * Tracks skipped early stop being suggested.
+ *
+ * Started [from] one track, it's that track's wave instead: seeded by its mix, then by what
+ * from there was heard to the end, so it drifts but stays close. Your history stays out of it.
  */
-class Wave(private val library: Library, private val random: Random = Random.Default) {
+class Wave(
+    private val library: Library,
+    private val random: Random = Random.Default,
+    /** YouTube's mix of tracks like the given one; replaceable in tests. */
+    private val mix: (String) -> List<Track> = YouTube::mix,
+) {
 
     private val _active = MutableStateFlow(false)
     val active: StateFlow<Boolean> = _active.asStateFlow()
+
+    private val _from = MutableStateFlow<Track?>(null)
+    /** The track this wave was started from; null for "My wave". */
+    val from: StateFlow<Track?> = _from.asStateFlow()
 
     private val lock = Any()
     private val gate = OneAtATime()
@@ -32,23 +44,42 @@ class Wave(private val library: Library, private val random: Random = Random.Def
     private val servedTitles = HashSet<String>()
     private val sessionLiked = ArrayDeque<Track>()
     private val sessionSkipped = HashSet<String>()
+    /** A track's wave only: what it served, and what of that was let play rather than skipped. */
+    private val servedTracks = ArrayList<Track>()
+    private val heard = ArrayDeque<Track>()
 
     fun hasSeeds(): Boolean =
         library.favorites.value.isNotEmpty() || library.stats.value.values.any { it.plays > it.skips }
 
-    fun start() {
-        generation.incrementAndGet()
+    /**
+     * Starts "My wave", or with [from] the wave of that one track (which plays first, so it counts
+     * as served). Returns this wave's number, for [isCurrent].
+     */
+    fun start(from: Track? = null): Int {
+        val number = generation.incrementAndGet()
         synchronized(lock) {
             served.clear()
             servedTitles.clear()
             sessionLiked.clear()
             sessionSkipped.clear()
+            servedTracks.clear()
+            heard.clear()
+            if (from != null) {
+                served += from.id
+                servedTitles += titleKey(from)
+            }
         }
+        _from.value = from
         _active.value = true
+        return number
     }
+
+    /** Whether the wave [start] numbered so is still the one playing: not stopped, not replaced by another. */
+    fun isCurrent(number: Int): Boolean = _active.value && generation.get() == number
 
     fun stop() {
         _active.value = false
+        _from.value = null
     }
 
     fun onListened(track: Track, completed: Boolean, skipped: Boolean) {
@@ -57,7 +88,13 @@ class Wave(private val library: Library, private val random: Random = Random.Def
                 sessionLiked.addLast(track)
                 while (sessionLiked.size > 5) sessionLiked.removeFirst()
             }
-            if (skipped) sessionSkipped += track.id
+            if (skipped) {
+                sessionSkipped += track.id
+            } else if (_from.value != null) {
+                heard.removeAll { it.id == track.id }
+                heard.addLast(track)
+                while (heard.size > 10) heard.removeFirst()
+            }
         }
     }
 
@@ -76,15 +113,17 @@ class Wave(private val library: Library, private val random: Random = Random.Def
 
     /** Builds the next stretch of the wave. Network-bound: several mixes are fetched in parallel. */
     suspend fun nextBatch(size: Int = 20): List<Track> {
-        val seeds = pickSeeds(SEEDS_PER_BATCH)
+        val from = _from.value
+        val seeds = if (from != null) pickSeedsNear(from, SEEDS_PER_BATCH) else pickSeeds(SEEDS_PER_BATCH)
         if (seeds.isEmpty()) return emptyList()
 
         val mixes = coroutineScope {
             seeds.map { seed ->
                 async(Dispatchers.IO) {
-                    runCatching { YouTube.mix(seed.id) }.getOrDefault(emptyList())
+                    runCatching { mix(seed.id) }.getOrDefault(emptyList())
                         .filter { it.id != seed.id }
-                        .take(MIX_DEPTH)
+                        // A track's own mix is the heart of its wave: all of it, not just the top.
+                        .take(if (seed.id == from?.id) Int.MAX_VALUE else MIX_DEPTH)
                         .shuffled(random)
                 }
             }.awaitAll()
@@ -105,11 +144,12 @@ class Wave(private val library: Library, private val random: Random = Random.Def
                     served += track.id
                     servedTitles += key
                     batch += track
+                    if (from != null) servedTracks += track
                 }
             }
 
-            // Like a radio, now and then bring back something already loved.
-            val favorites = library.favorites.value.filter { it.id !in served && it.id !in disliked }
+            // Like a radio, now and then bring back something already loved. Not in a track's wave: it'd wander off.
+            val favorites = if (from != null) emptyList() else library.favorites.value.filter { it.id !in served && it.id !in disliked }
             repeat(minOf(FAVORITES_PER_BATCH, favorites.size, batch.size / 6)) {
                 val favorite = favorites.random(random)
                 if (favorite.id !in served) {
@@ -120,6 +160,23 @@ class Wave(private val library: Library, private val random: Random = Random.Def
             }
         }
         return batch
+    }
+
+    /**
+     * Seeds of a track's wave: always the track itself, so it stays close, then what from its
+     * wave was heard to the end (most of all) or at least not skipped.
+     */
+    private fun pickSeedsNear(from: Track, count: Int): List<Track> {
+        val disliked = dislikedIds()
+        val pool = synchronized(lock) {
+            val weights = LinkedHashMap<String, Pair<Track, Double>>()
+            sessionLiked.forEach { weights[it.id] = it to 6.0 }
+            heard.forEach { if (it.id !in weights) weights[it.id] = it to 3.0 }
+            // Nothing let play yet (say, the queue was scrolled ahead): what it served will do.
+            if (weights.keys.all { it == from.id }) servedTracks.forEach { weights[it.id] = it to 1.0 }
+            weights.values.filter { it.first.id != from.id && it.first.id !in disliked }
+        }
+        return listOf(from) + draw(pool, count - 1)
     }
 
     private fun pickSeeds(count: Int): List<Track> {
@@ -137,7 +194,12 @@ class Wave(private val library: Library, private val random: Random = Random.Def
         synchronized(lock) { sessionLiked.forEach { add(it, 6.0) } }
 
         val disliked = dislikedIds()
-        val pool = weights.values.filter { it.first.id !in disliked }.toMutableList()
+        return draw(weights.values.filter { it.first.id !in disliked }, count)
+    }
+
+    /** [count] of [weighted] at random, the heavier the likelier, none twice. */
+    private fun draw(weighted: List<Pair<Track, Double>>, count: Int): List<Track> {
+        val pool = weighted.toMutableList()
         val seeds = mutableListOf<Track>()
         while (seeds.size < count && pool.isNotEmpty()) {
             var roll = random.nextDouble() * pool.sumOf { it.second }

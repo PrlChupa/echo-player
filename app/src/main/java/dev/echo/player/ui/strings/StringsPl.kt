@@ -200,4 +200,25 @@ object PlStrings : Strings() {
     override val crossfadeOff = "Wył."
     override fun crossfadeSeconds(n: Int) = "${n} s"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "Fala od tego utworu"
+    override fun trackWave(title: String) = "Fala: $title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "Dostępna jest wersja $v"
+    override val updateNow = "Aktualizuj"
+    override val whatsNew = "Co nowego"
+    override val updateLater = "Później"
+    override val checkUpdates = "Sprawdź aktualizacje"
+    override val updateChecking = "Sprawdzanie…"
+    override val updateLatest = "Masz najnowszą wersję"
+    override val updateCheckFailed = "Nie udało się sprawdzić"
+    override fun updateDownloading(percent: Int) = "Pobieranie aktualizacji… $percent%"
+    override val updateDownloadFailed = "Nie udało się pobrać. Spróbuj ponownie"
+    override val updateNoChecksum = "Plik nie ma sumy kontrolnej, instalowanie go nie jest bezpieczne. Pobierz go ze strony wersji"
+    override val updateBadFile = "Plik nie przeszedł weryfikacji i został usunięty. Aktualizacja anulowana"
+    override val updateLaunchFailed = "Nie udało się uruchomić instalatora"
+    override val autoUpdates = "Sprawdzaj aktualizacje automatycznie"
+    override val autoUpdatesHint = "Echo co jakiś czas pyta GitHub o nową wersję. Nic więcej nie jest wysyłane"
+    // endregion updates
 }

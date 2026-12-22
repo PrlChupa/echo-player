@@ -60,6 +60,8 @@ class TrackActions(
     val addToPlaylist: (Track) -> Unit,
     val download: (Track) -> Unit,
     val removeDownload: (Track) -> Unit,
+    /** Plays it, then an endless run of music like it. */
+    val startWave: (Track) -> Unit,
 )
 
 @Composable
@@ -269,6 +271,7 @@ fun TrackMenu(
                 onClick = { onDismiss(); action() },
             )
 
+        item(S.waveFromTrack, AppIcons.Wave) { actions.startWave(track) }
         item(S.playNext, AppIcons.Next) { actions.playNext(track) }
         item(S.addToQueue, AppIcons.Queue) { actions.addToQueue(track) }
         item(S.addToPlaylist, AppIcons.PlaylistAdd) { actions.addToPlaylist(track) }

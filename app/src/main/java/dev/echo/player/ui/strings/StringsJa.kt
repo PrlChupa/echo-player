@@ -189,4 +189,25 @@ object JaStrings : Strings() {
     override val crossfadeOff = "オフ"
     override fun crossfadeSeconds(n: Int) = "${n}秒"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "この曲からウェーブ"
+    override fun trackWave(title: String) = "ウェーブ：$title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "バージョン $v が利用できます"
+    override val updateNow = "アップデート"
+    override val whatsNew = "新機能"
+    override val updateLater = "後で"
+    override val checkUpdates = "アップデートを確認"
+    override val updateChecking = "確認中…"
+    override val updateLatest = "最新バージョンです"
+    override val updateCheckFailed = "確認できませんでした"
+    override fun updateDownloading(percent: Int) = "アップデートをダウンロード中… $percent%"
+    override val updateDownloadFailed = "ダウンロードできませんでした。もう一度お試しください"
+    override val updateNoChecksum = "ファイルにチェックサムがないため、安全にインストールできません。リリースページからダウンロードしてください"
+    override val updateBadFile = "ファイルが検証に失敗したため削除しました。アップデートを中止しました"
+    override val updateLaunchFailed = "インストーラーを起動できませんでした"
+    override val autoUpdates = "自動でアップデートを確認"
+    override val autoUpdatesHint = "Echo はときどき GitHub に新しいバージョンを問い合わせます。それ以外は何も送信しません"
+    // endregion updates
 }

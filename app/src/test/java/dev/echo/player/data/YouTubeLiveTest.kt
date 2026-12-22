@@ -65,6 +65,14 @@ class YouTubeLiveTest {
         assertTrue(YouTube.audioUrl(page.tracks.first().id).startsWith("http"))
     }
 
+    /** Hour-long videos (soundtracks played whole, streams) show up for a game's name: they are left out. */
+    @Test
+    fun searchLeavesOutWhatIsTooLongToBeASong() {
+        val page = YouTube.search("expedition 33 ost full soundtrack")
+        assertTrue(page.tracks.isNotEmpty())
+        assertTrue(page.tracks.joinToString { "${it.title} ${it.durationSec}" }, page.tracks.all { it.durationSec in 1..YouTube.MAX_TRACK_SEC })
+    }
+
     @Test
     fun searchesResolvesAndDownloadsAudio() {
         val page = YouTube.search("Кино Группа крови")

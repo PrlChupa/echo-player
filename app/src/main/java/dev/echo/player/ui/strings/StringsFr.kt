@@ -189,4 +189,25 @@ object FrStrings : Strings() {
     override val crossfadeOff = "Non"
     override fun crossfadeSeconds(n: Int) = "${n} s"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "Vague à partir de ce titre"
+    override fun trackWave(title: String) = "Vague : $title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "La version $v est disponible"
+    override val updateNow = "Mettre à jour"
+    override val whatsNew = "Nouveautés"
+    override val updateLater = "Plus tard"
+    override val checkUpdates = "Rechercher des mises à jour"
+    override val updateChecking = "Vérification…"
+    override val updateLatest = "Tu as la dernière version"
+    override val updateCheckFailed = "Vérification impossible"
+    override fun updateDownloading(percent: Int) = "Téléchargement de la mise à jour… $percent%"
+    override val updateDownloadFailed = "Téléchargement impossible. Réessaie"
+    override val updateNoChecksum = "Le fichier n’a pas de somme de contrôle, l’installer n’est pas sûr. Télécharge-le depuis la page de la version"
+    override val updateBadFile = "Le fichier n’a pas passé la vérification et a été supprimé. Mise à jour annulée"
+    override val updateLaunchFailed = "Impossible de lancer l’installateur"
+    override val autoUpdates = "Rechercher les mises à jour automatiquement"
+    override val autoUpdatesHint = "Echo demande de temps en temps à GitHub s’il y a une nouvelle version. Rien d’autre n’est envoyé"
+    // endregion updates
 }

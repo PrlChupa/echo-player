@@ -189,4 +189,25 @@ object ItStrings : Strings() {
     override val crossfadeOff = "No"
     override fun crossfadeSeconds(n: Int) = "${n} s"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "Onda da questo brano"
+    override fun trackWave(title: String) = "Onda: $title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "È disponibile la versione $v"
+    override val updateNow = "Aggiorna"
+    override val whatsNew = "Novità"
+    override val updateLater = "Più tardi"
+    override val checkUpdates = "Cerca aggiornamenti"
+    override val updateChecking = "Controllo…"
+    override val updateLatest = "Hai l’ultima versione"
+    override val updateCheckFailed = "Impossibile controllare"
+    override fun updateDownloading(percent: Int) = "Download dell’aggiornamento… $percent%"
+    override val updateDownloadFailed = "Download non riuscito. Riprova"
+    override val updateNoChecksum = "Il file non ha un checksum, installarlo non è sicuro. Scaricalo dalla pagina della versione"
+    override val updateBadFile = "Il file non ha superato il controllo ed è stato eliminato. Aggiornamento annullato"
+    override val updateLaunchFailed = "Impossibile avviare il programma di installazione"
+    override val autoUpdates = "Cerca aggiornamenti automaticamente"
+    override val autoUpdatesHint = "Echo ogni tanto chiede a GitHub se c’è una nuova versione. Non viene inviato altro"
+    // endregion updates
 }

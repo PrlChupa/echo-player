@@ -125,6 +125,7 @@ class EchoApp : Application() {
         Settings.init(this)
         Journal.log("процесс запущен, версия ${packageManager.getPackageInfo(packageName, 0).versionName}")
         ExitReport.install(this)
+        Updates.init(this, http)
         YouTube.init(OkHttpDownloader(http))
         // Where YouTube Music isn't available, an earlier launch learned it: no empty answer to wait for.
         if (Settings.musicUnavailable(this)) YouTube.skipMusic()

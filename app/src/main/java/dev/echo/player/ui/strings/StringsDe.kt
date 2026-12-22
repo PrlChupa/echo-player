@@ -189,4 +189,25 @@ object DeStrings : Strings() {
     override val crossfadeOff = "Aus"
     override fun crossfadeSeconds(n: Int) = "${n} s"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "Welle ab diesem Titel"
+    override fun trackWave(title: String) = "Welle: $title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "Version $v ist verfügbar"
+    override val updateNow = "Aktualisieren"
+    override val whatsNew = "Was ist neu"
+    override val updateLater = "Später"
+    override val checkUpdates = "Nach Updates suchen"
+    override val updateChecking = "Wird geprüft…"
+    override val updateLatest = "Du hast die neueste Version"
+    override val updateCheckFailed = "Prüfung fehlgeschlagen"
+    override fun updateDownloading(percent: Int) = "Update wird geladen… $percent%"
+    override val updateDownloadFailed = "Download fehlgeschlagen. Versuch es noch einmal"
+    override val updateNoChecksum = "Die Datei hat keine Prüfsumme, die Installation ist nicht sicher. Lade sie von der Versionsseite"
+    override val updateBadFile = "Die Datei hat die Prüfung nicht bestanden und wurde gelöscht. Update abgebrochen"
+    override val updateLaunchFailed = "Installationsprogramm konnte nicht gestartet werden"
+    override val autoUpdates = "Automatisch nach Updates suchen"
+    override val autoUpdatesHint = "Echo fragt ab und zu bei GitHub nach einer neuen Version. Sonst wird nichts gesendet"
+    // endregion updates
 }

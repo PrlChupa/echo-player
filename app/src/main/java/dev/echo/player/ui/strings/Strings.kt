@@ -197,4 +197,27 @@ abstract class Strings {
     abstract val crossfadeOff: String
     abstract fun crossfadeSeconds(n: Int): String
     // endregion crossfade
+    // region track wave
+    /** Track menu: an endless mix of music like that track. */
+    abstract val waveFromTrack: String
+    /** A track's wave, where "Моя волна" would be shown. */
+    abstract fun trackWave(title: String): String
+    // endregion track wave
+    // region updates
+    abstract fun updateAvailable(v: String): String
+    abstract val updateNow: String
+    abstract val whatsNew: String
+    abstract val updateLater: String
+    abstract val checkUpdates: String
+    abstract val updateChecking: String
+    abstract val updateLatest: String
+    abstract val updateCheckFailed: String
+    abstract fun updateDownloading(percent: Int): String
+    abstract val updateDownloadFailed: String
+    abstract val updateNoChecksum: String
+    abstract val updateBadFile: String
+    abstract val updateLaunchFailed: String
+    abstract val autoUpdates: String
+    abstract val autoUpdatesHint: String
+    // endregion updates
 }

@@ -189,4 +189,25 @@ object KoStrings : Strings() {
     override val crossfadeOff = "끔"
     override fun crossfadeSeconds(n: Int) = "${n}초"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "이 곡으로 웨이브"
+    override fun trackWave(title: String) = "웨이브: $title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "버전 $v 사용 가능"
+    override val updateNow = "업데이트"
+    override val whatsNew = "새로운 기능"
+    override val updateLater = "나중에"
+    override val checkUpdates = "업데이트 확인"
+    override val updateChecking = "확인 중…"
+    override val updateLatest = "최신 버전이에요"
+    override val updateCheckFailed = "확인하지 못했어요"
+    override fun updateDownloading(percent: Int) = "업데이트 다운로드 중… $percent%"
+    override val updateDownloadFailed = "다운로드하지 못했어요. 다시 시도하세요"
+    override val updateNoChecksum = "파일에 체크섬이 없어 설치하기에 안전하지 않아요. 릴리스 페이지에서 받으세요"
+    override val updateBadFile = "파일이 검증을 통과하지 못해 삭제했어요. 업데이트가 취소됐어요"
+    override val updateLaunchFailed = "설치 프로그램을 시작하지 못했어요"
+    override val autoUpdates = "자동으로 업데이트 확인"
+    override val autoUpdatesHint = "Echo는 가끔 GitHub에 새 버전을 확인해요. 그 외에는 아무것도 보내지 않아요"
+    // endregion updates
 }

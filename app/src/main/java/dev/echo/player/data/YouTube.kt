@@ -133,8 +133,37 @@ object YouTube {
         val extractor = service.getSearchExtractor(query, listOf(filter), "")
         extractor.fetchPage()
         val page = extractor.initialPage
-        return SearchPage(page.items.mapNotNull(::toTrack), extractor, page.nextPage)
+        return filled(extractor, page.items.mapNotNull(::toTrack), page.nextPage)
     }
+
+    /**
+     * A page with long videos left out can come back nearly empty ("lofi" is mostly hour-long
+     * streams): a few more pages are fetched at once so there is something to show.
+     */
+    private fun filled(extractor: SearchExtractor, first: List<Track>, firstNext: Page?): SearchPage {
+        var tracks = first
+        var next = firstNext
+        var extra = 0
+        while (tracks.size < FILL_TRACKS && Page.isValid(next) && extra < FILL_PAGES) {
+            val more = try {
+                extractor.getPage(next)
+            } catch (_: SearchExtractor.NothingFoundException) {
+                return SearchPage(tracks, extractor, null)
+            } catch (e: Exception) {
+                // What was found already is worth showing on a bad connection; scrolling asks again.
+                if (tracks.isEmpty()) throw e
+                return SearchPage(tracks, extractor, next)
+            }
+            tracks = tracks + more.items.mapNotNull(::toTrack)
+            next = more.nextPage
+            extra++
+        }
+        return SearchPage(tracks, extractor, next)
+    }
+
+    /** At least this many results per page, fetching up to [FILL_PAGES] pages more for them. */
+    private const val FILL_TRACKS = 8
+    private const val FILL_PAGES = 3
 
     /**
      * What people search for that starts like [query], letter by letter ("blinding" → "the weeknd
@@ -196,7 +225,7 @@ object YouTube {
             // The same banner on a later page: treat it as the end of the results.
             return SearchPage(emptyList(), previous.extractor, null)
         }
-        return SearchPage(page.items.mapNotNull(::toTrack), previous.extractor, page.nextPage)
+        return filled(previous.extractor, page.items.mapNotNull(::toTrack), page.nextPage)
     }
 
     /** Tracks YouTube considers similar to [id] (its "radio" mix), the seed first. */
@@ -355,9 +384,13 @@ object YouTube {
         formats.remove(id)
     }
 
+    /** Longer than this isn't a song: it's left out of search, mixes and the wave. */
+    const val MAX_TRACK_SEC = 9 * 60L
+
     private fun toTrack(item: InfoItem): Track? {
         if (item !is StreamInfoItem) return null
         if (item.duration <= 0) return null // live streams and premieres
+        if (item.duration > MAX_TRACK_SEC) return null // films, streams recorded whole, hour-long mixes
         val id = runCatching { service.streamLHFactory.getId(item.url) }.getOrNull() ?: return null
 
         val uploader = item.uploaderName.orEmpty()

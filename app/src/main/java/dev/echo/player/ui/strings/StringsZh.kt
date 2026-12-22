@@ -189,4 +189,25 @@ object ZhStrings : Strings() {
     override val crossfadeOff = "关"
     override fun crossfadeSeconds(n: Int) = "${n} 秒"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "从这首歌开始电台"
+    override fun trackWave(title: String) = "电台：$title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "新版本 $v 可用"
+    override val updateNow = "更新"
+    override val whatsNew = "新功能"
+    override val updateLater = "稍后"
+    override val checkUpdates = "检查更新"
+    override val updateChecking = "正在检查…"
+    override val updateLatest = "已是最新版本"
+    override val updateCheckFailed = "无法检查"
+    override fun updateDownloading(percent: Int) = "正在下载更新… $percent%"
+    override val updateDownloadFailed = "下载失败，请重试"
+    override val updateNoChecksum = "该文件没有校验和，安装不安全。请从版本页面下载"
+    override val updateBadFile = "文件未通过校验，已删除。更新已取消"
+    override val updateLaunchFailed = "无法启动安装程序"
+    override val autoUpdates = "自动检查更新"
+    override val autoUpdatesHint = "Echo 会不时向 GitHub 查询新版本。不会发送其他任何内容"
+    // endregion updates
 }

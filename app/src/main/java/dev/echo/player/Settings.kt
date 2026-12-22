@@ -78,6 +78,27 @@ object Settings {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("crossfade", seconds).apply()
     }
 
+    /** Echo looks for a new version on GitHub by itself (see Updates.kt); on until turned off. */
+    fun autoUpdates(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("autoUpdates", true)
+
+    fun setAutoUpdates(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("autoUpdates", on).apply()
+    }
+
+    /** "Later" on the update notice: which version, and until when it stays quiet. */
+    fun updateSnooze(context: Context): UpdateSnooze {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return UpdateSnooze(prefs.getString("updateLaterVersion", null), prefs.getLong("updateLaterUntil", 0L))
+    }
+
+    fun setUpdateSnooze(context: Context, snooze: UpdateSnooze) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("updateLaterVersion", snooze.version)
+            .putLong("updateLaterUntil", snooze.until)
+            .apply()
+    }
+
     /** Your own picture behind the app (a file Echo keeps), or null for plain. */
     fun setBackdrop(context: Context, path: String?) {
         BackdropImage.path = path

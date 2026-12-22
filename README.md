@@ -34,9 +34,9 @@ Black and white: on pure black or, in the light theme, on white. The mini player
 
 ## Features
 
-- Search: YouTube Music first, and regular YouTube if it is not available in your region. It loads more results as you scroll and remembers recent queries. It suggests as you type: your past queries first, then YouTube Music suggestions. If YouTube hides the results behind an age check, the search repeats itself with the word "music".
+- Search: YouTube Music first, and regular YouTube if it is not available in your region. It loads more results as you scroll and remembers recent queries. It suggests as you type: your past queries first, then YouTube Music suggestions. If YouTube hides the results behind an age check, the search repeats itself with the word "music". Videos longer than 9 minutes (films, streams, hour-long mixes) are left out of search, mixes and the wave.
 - Fast start: the audio link takes a single request (~0.3 s), links for the next tracks and the first search results are prepared in advance, and the next track is downloaded to the cache. Where YouTube Music is not available, search goes straight to regular YouTube.
-- Tap a track to play it, and the rest of the results become the queue. Lists (favorites, a playlist, search, mixes) loop by default, and the repeat mode you choose is remembered. The settings have a crossfade between tracks (off / 3 / 6 / 10 s). The "⋯" menu has "Play next", "Add to queue" and "Add to playlist".
+- Tap a track to play it, and the rest of the results become the queue. Lists (favorites, a playlist, search, mixes) loop by default, and the repeat mode you choose is remembered. The settings have a crossfade between tracks (off / 3 / 6 / 10 s). The "⋯" menu has "Start a wave from this", "Play next", "Add to queue" and "Add to playlist".
 - A mini player at the bottom and a full-screen player: seek, shuffle, repeat, queue (jump, remove, clear). While you drag the time bar, the cover blurs and the position you will land on is shown large in its place ("+2:15 · of 4:08").
 - Lyrics (LRCLIB): the "Lyrics" button in the full-screen player shows the text instead of the cover. The current line is highlighted, and tapping a line jumps to it.
 - Plays in the background. Controls work from the notification shade, the lock screen and headphone buttons. Disconnecting headphones pauses the music.
@@ -45,11 +45,13 @@ Black and white: on pure black or, in the light theme, on white. The mini player
 - Playlists: the "Library" tab → "New playlist". Add tracks from the track menu or with a button in the player. You can bring a playlist over from Spotify or Yandex Music: choose "Import from link" in the new playlist window, and Echo will find each song on YouTube Music by title, artist and duration and tell you what it could not find. Inside a playlist you can play, shuffle, rename, download everything, delete the playlist or remove a track.
 - Offline downloads: from the track menu, with a button in the player, or all favorites at once. Downloaded tracks play without internet and are never deleted by themselves.
 - "My wave" on the home screen: an endless stream of similar tracks (YouTube recommendations) based on your favorites and what you listen to the end. Anything you skip in the first 30 seconds is not offered again. When 3 tracks are left in the queue, or you scroll the queue almost to the end, the wave loads more by itself (up to 300 ahead). The card shows the Echo sign in motion: a dot sending out arcs of sound. When music plays, the sign crumbles into dust and an equalizer of 40 bars rises from below to the sound of the track (no microphone permission needed). On pause, the dust gathers back into the sign.
+- A wave from any track: "Start a wave from this" in its "⋯" menu plays it right away and goes on endlessly with music like it. It starts from that track's own mix, then also follows what you listen to and don't skip. The player and the queue show "Wave: <track>".
 - "Your mixes" below "My wave": up to five daily mixes based on your favorite artists, with your tracks mixed with similar ones and black-and-white dotted covers labeled MIX 1…5. They are rebuilt on launch and once an hour, and an open mix doesn't change.
 - Profile, the avatar in the "Listen" header: your photo, name, how many times you listened, your favorite artists, and sign-in. With an account, the name and avatar are the same on all devices.
 - Settings, the fader icon in the "Listen" header: theme (dark, light or same as the system), your own background (any picture behind the app), crossfade, language, and the version with a link to all releases.
 - An optional account: sign in with GitHub or email in the profile, and your favorites and playlists sync with the Windows version. Everything works without signing in.
 - 13 languages: Russian, English, Ukrainian, German, French, Spanish, Portuguese, Italian, Polish, Turkish, Japanese, Korean and Chinese. The phone's language is used by default.
+- Updates: on launch and every 6 hours while it is open, Echo asks GitHub for a new version. If there is one, a quiet card appears on "Listen": update, see what's new, or close it for a day. "Update" downloads the APK, checks its SHA-256 against the one GitHub lists and opens the Android installer. You can turn automatic checks off or check by hand in the settings.
 - "Report a problem" (in the settings and in the window after a crash): a description, a screenshot from the gallery, and details that Echo adds itself (version, phone, Android, the last log lines). The report goes to the developer in Telegram or through GitHub, or you can copy it.
 
 ## How it works
@@ -89,7 +91,7 @@ APK: `app/build/outputs/apk/release/app-release.apk`. It is signed with a debug 
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-Without a phone, they check the library and how it merges between devices, sync and sign-in, search suggestions, the wave queue, splitting sound into frequencies, the texts in all 13 languages and the problem report. On live YouTube they check search, suggestions, audio loading and the wave.
+Without a phone, they check the library and how it merges between devices, sync and sign-in, search suggestions, the wave and its queue, the update check, splitting sound into frequencies, the texts in all 13 languages and the problem report. On live YouTube they check search, suggestions, audio loading and the wave.
 
 ## Installing over USB
 

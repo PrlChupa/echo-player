@@ -189,4 +189,25 @@ object EnStrings : Strings() {
     override val crossfadeOff = "Off"
     override fun crossfadeSeconds(n: Int) = "${n} s"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "Start a wave from this"
+    override fun trackWave(title: String) = "Wave: $title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "Version $v is available"
+    override val updateNow = "Update"
+    override val whatsNew = "What’s new"
+    override val updateLater = "Later"
+    override val checkUpdates = "Check for updates"
+    override val updateChecking = "Checking…"
+    override val updateLatest = "You have the latest version"
+    override val updateCheckFailed = "Couldn’t check"
+    override fun updateDownloading(percent: Int) = "Downloading the update… $percent%"
+    override val updateDownloadFailed = "Couldn’t download. Try again"
+    override val updateNoChecksum = "The file has no checksum, so it isn’t safe to install. Download it from the release page"
+    override val updateBadFile = "The file failed the check and was deleted. Update cancelled"
+    override val updateLaunchFailed = "Couldn’t start the installer"
+    override val autoUpdates = "Check for updates automatically"
+    override val autoUpdatesHint = "Echo asks GitHub for a new version now and then. Nothing else is sent"
+    // endregion updates
 }

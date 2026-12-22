@@ -202,4 +202,25 @@ object RuStrings : Strings() {
     override val crossfadeOff = "Выкл"
     override fun crossfadeSeconds(n: Int) = "${n} с"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "Волна по треку"
+    override fun trackWave(title: String) = "Волна: $title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "Доступна версия $v"
+    override val updateNow = "Обновить"
+    override val whatsNew = "Что нового"
+    override val updateLater = "Позже"
+    override val checkUpdates = "Проверить обновления"
+    override val updateChecking = "Проверяем…"
+    override val updateLatest = "У тебя последняя версия"
+    override val updateCheckFailed = "Не удалось проверить"
+    override fun updateDownloading(percent: Int) = "Загрузка обновления… $percent%"
+    override val updateDownloadFailed = "Не удалось скачать. Попробуй ещё раз"
+    override val updateNoChecksum = "У файла нет контрольной суммы, ставить его небезопасно. Скачай со страницы версии"
+    override val updateBadFile = "Файл не прошёл проверку и удалён. Обновление отменено"
+    override val updateLaunchFailed = "Не удалось запустить установщик"
+    override val autoUpdates = "Проверять обновления автоматически"
+    override val autoUpdatesHint = "Echo иногда спрашивает GitHub о новой версии. Больше ничего не отправляется"
+    // endregion updates
 }

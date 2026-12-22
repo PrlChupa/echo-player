@@ -189,4 +189,25 @@ object TrStrings : Strings() {
     override val crossfadeOff = "Kapalı"
     override fun crossfadeSeconds(n: Int) = "${n} sn"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "Bu şarkıdan dalga"
+    override fun trackWave(title: String) = "Dalga: $title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "$v sürümü hazır"
+    override val updateNow = "Güncelle"
+    override val whatsNew = "Yenilikler"
+    override val updateLater = "Sonra"
+    override val checkUpdates = "Güncellemeleri denetle"
+    override val updateChecking = "Denetleniyor…"
+    override val updateLatest = "En son sürümü kullanıyorsun"
+    override val updateCheckFailed = "Denetlenemedi"
+    override fun updateDownloading(percent: Int) = "Güncelleme indiriliyor… %$percent"
+    override val updateDownloadFailed = "İndirilemedi. Yeniden dene"
+    override val updateNoChecksum = "Dosyanın sağlama toplamı yok, kurmak güvenli değil. Sürüm sayfasından indir"
+    override val updateBadFile = "Dosya doğrulamadan geçemedi ve silindi. Güncelleme iptal edildi"
+    override val updateLaunchFailed = "Yükleyici başlatılamadı"
+    override val autoUpdates = "Güncellemeleri otomatik denetle"
+    override val autoUpdatesHint = "Echo ara sıra GitHub’a yeni sürüm olup olmadığını sorar. Başka hiçbir şey gönderilmez"
+    // endregion updates
 }

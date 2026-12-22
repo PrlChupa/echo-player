@@ -341,7 +341,9 @@ fun ListenScreen(
     val recent = remember(stats) {
         stats.values.sortedByDescending { it.lastPlayed }.filter { it.plays > 0 }.take(12).map { it.track }
     }
-    val wavePlaying = player.waveActive && player.isPlaying
+    // A track's wave isn't "Моя волна": the card offers to start that.
+    val myWave = player.waveActive && player.waveFrom == null
+    val wavePlaying = myWave && player.isPlaying
 
     Column(
         Modifier
@@ -354,6 +356,7 @@ fun ListenScreen(
             ProfileButton(onOpenProfile)
             SettingsButton(onOpenSettings)
         })
+        UpdateNotice()
 
         Column(
             Modifier
@@ -386,7 +389,7 @@ fun ListenScreen(
                     val label = when {
                         player.waveLoading -> S.picking
                         wavePlaying -> S.pause
-                        player.waveActive -> S.resume
+                        myWave -> S.resume
                         else -> S.listen
                     }
                     CapsuleButton(
@@ -394,12 +397,12 @@ fun ListenScreen(
                         icon = if (wavePlaying) AppIcons.Pause else AppIcons.Play,
                         primary = true,
                         enabled = !player.waveLoading,
-                        onClick = { if (player.waveActive) onTogglePlay() else onStartWave() },
+                        onClick = { if (myWave) onTogglePlay() else onStartWave() },
                     )
                     if (player.waveLoading) {
                         Spacer(Modifier.width(16.dp))
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Ink.TextSecondary)
-                    } else if (player.waveActive) {
+                    } else if (myWave) {
                         Spacer(Modifier.width(8.dp))
                         CapsuleButton(S.again, null, primary = false, onClick = onStartWave)
                     }

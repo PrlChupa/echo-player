@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.UnstableApi
 import dev.chrisbanes.haze.hazeSource
@@ -176,10 +177,16 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onStart() {
+        super.onStart()
+        Updates.visible.value = true
+    }
+
     /** The phone may kill the app any time after it leaves the screen: save now, not in 0.5 s. */
     @androidx.annotation.OptIn(UnstableApi::class)
     override fun onStop() {
         super.onStop()
+        Updates.visible.value = false
         Journal.log("экран: скрыт")
         // Off the main thread: leaving the app must stay instant.
         val library = (application as EchoApp).library
@@ -254,6 +261,7 @@ private fun AppRoot(
             addToPlaylist = { picking = it },
             download = { collection.download(it); say(S.downloading) },
             removeDownload = { collection.removeDownload(it.id); say(S.downloadRemoved) },
+            startWave = { player.startWaveFrom(it, onEmpty = say); say(S.trackWave(it.title)) },
         )
     }
     val playlistActions = remember {
@@ -271,6 +279,11 @@ private fun AppRoot(
     }
 
     RequestNotificationPermission()
+    // New versions are looked for only while Echo is on screen, not from the background.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { Updates.runChecks() }
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val app = context.applicationContext as EchoApp
     var exitReport by remember { mutableStateOf(ExitReport.consume(context)) }
@@ -687,7 +700,11 @@ private fun Hud(message: Pair<Long, String>?, solid: Boolean, modifier: Modifier
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = Ink.Text,
+            // A long track title in it stays a capsule of one or two lines.
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier
+                .padding(horizontal = 24.dp)
                 .then(
                     if (solid) Modifier.clip(RoundedCornerShape(50)).background(Ink.SurfaceHighest)
                     else Modifier.glass(RoundedCornerShape(50))

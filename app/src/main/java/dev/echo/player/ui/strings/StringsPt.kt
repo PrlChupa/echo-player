@@ -189,4 +189,25 @@ object PtStrings : Strings() {
     override val crossfadeOff = "Não"
     override fun crossfadeSeconds(n: Int) = "${n} s"
     // endregion crossfade
+    // region track wave
+    override val waveFromTrack = "Onda a partir desta"
+    override fun trackWave(title: String) = "Onda: $title"
+    // endregion track wave
+    // region updates
+    override fun updateAvailable(v: String) = "A versão $v está disponível"
+    override val updateNow = "Atualizar"
+    override val whatsNew = "Novidades"
+    override val updateLater = "Mais tarde"
+    override val checkUpdates = "Procurar atualizações"
+    override val updateChecking = "Verificando…"
+    override val updateLatest = "Você tem a versão mais recente"
+    override val updateCheckFailed = "Não foi possível verificar"
+    override fun updateDownloading(percent: Int) = "Baixando a atualização… $percent%"
+    override val updateDownloadFailed = "Não foi possível baixar. Tente de novo"
+    override val updateNoChecksum = "O arquivo não tem soma de verificação, não é seguro instalá-lo. Baixe-o na página da versão"
+    override val updateBadFile = "O arquivo não passou na verificação e foi apagado. Atualização cancelada"
+    override val updateLaunchFailed = "Não foi possível abrir o instalador"
+    override val autoUpdates = "Procurar atualizações automaticamente"
+    override val autoUpdatesHint = "O Echo pergunta ao GitHub de vez em quando por uma versão nova. Nada mais é enviado"
+    // endregion updates
 }

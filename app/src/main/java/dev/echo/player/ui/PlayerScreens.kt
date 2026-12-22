@@ -18,6 +18,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -78,13 +79,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import coil3.compose.AsyncImage
+import dev.echo.player.Settings
 import dev.echo.player.playback.DownloadEntry
 import dev.echo.player.playback.Media
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 private val MediaItem.title get() = mediaMetadata.title?.toString().orEmpty()
@@ -301,6 +305,141 @@ private fun RoundControl(
     ) { content() }
 }
 
+/**
+ * The top of the upright player, over either look: tap the handle to close, the look is switched on
+ * the right. The place on the left, as wide as a button, is free for one more.
+ */
+@Composable
+private fun PlayerTopBar(sheet: PlayerSheetState, onSwitchLook: () -> Unit) {
+    val vinyl = PlayerStyle.look == PlayerLook.Vinyl
+    Row(
+        Modifier.fillMaxWidth().height(PlayerTopBarHeight).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.size(44.dp))
+        Box(Modifier.size(width = 88.dp, height = 44.dp).tappable { sheet.close() }, contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(width = 40.dp, height = 5.dp)
+                    .clip(CircleShape)
+                    // The record is black in every theme, and the handle lies on it.
+                    .background(if (vinyl) Color.White.copy(alpha = 0.55f) else Ink.Text.copy(alpha = 0.3f))
+                    .then(if (vinyl) Modifier.border(0.5.dp, Color.Black.copy(alpha = 0.25f), CircleShape) else Modifier),
+            )
+        }
+        Box(Modifier.size(44.dp).tappable(pressed = 0.82f, onClick = onSwitchLook), contentAlignment = Alignment.Center) {
+            // The record's black edge may be under it: a veil keeps the icon readable.
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (vinyl) Ink.Background.copy(alpha = 0.6f) else Color.Transparent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (vinyl) AppIcons.Album else AppIcons.Vinyl,
+                    if (vinyl) S.playerClassic else S.playerVinyl,
+                    Modifier.size(22.dp),
+                    tint = Ink.Text,
+                )
+            }
+        }
+    }
+}
+
+/** The heart: it beats once when the track becomes a favorite. */
+@Composable
+private fun LikeButton(item: MediaItem, favorite: Boolean, actions: TrackActions, iconSize: Int) {
+    var pulse by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        if (pulse) 1.25f else 1f,
+        Motion.lively(),
+        finishedListener = { pulse = false },
+        label = "heart",
+    )
+    RoundControl(size = 44, onClick = {
+        if (!favorite) pulse = true
+        actions.toggleFavorite(Media.track(item))
+    }) {
+        Icon(
+            if (favorite) AppIcons.Heart else AppIcons.HeartOutline,
+            if (favorite) S.removeFavorite else S.addFavorite,
+            Modifier.size(iconSize.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+            tint = if (favorite) Ink.Text else Ink.TextSecondary,
+        )
+    }
+}
+
+/** Previous, play, next; [side] and [play] are the sizes of the buttons in dp. */
+@Composable
+private fun Transport(s: PlayerUiState, vm: PlayerViewModel, side: Int, play: Int) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RoundControl(onClick = vm::previous, size = side) {
+            Icon(AppIcons.Previous, S.previous, Modifier.size((side * 5 / 8).dp), tint = Ink.Text)
+        }
+        RoundControl(onClick = vm::togglePlay, size = play) { PlayPauseGlyph(s, play * 2 / 3) }
+        RoundControl(onClick = vm::next, size = side) {
+            Icon(AppIcons.Next, S.next, Modifier.size((side * 5 / 8).dp), tint = Ink.Text)
+        }
+    }
+}
+
+/** The row of small buttons at the bottom of the upright player. */
+@Composable
+private fun TrackControls(
+    s: PlayerUiState,
+    vm: PlayerViewModel,
+    item: MediaItem,
+    download: DownloadEntry?,
+    actions: TrackActions,
+    onQueue: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RoundControl(onClick = vm::toggleShuffle, size = 44) {
+            Icon(AppIcons.Shuffle, S.shuffle, Modifier.size(22.dp), tint = if (s.shuffle) Ink.Text else Ink.TextMuted)
+        }
+        RoundControl(onClick = vm::cycleRepeat, size = 44) {
+            Icon(
+                if (s.repeatMode == Player.REPEAT_MODE_ONE) AppIcons.RepeatOne else AppIcons.Repeat,
+                S.repeat,
+                Modifier.size(22.dp),
+                tint = if (s.repeatMode == Player.REPEAT_MODE_OFF) Ink.TextMuted else Ink.Text,
+            )
+        }
+        RoundControl(onClick = { actions.addToPlaylist(Media.track(item)) }, size = 44) {
+            Icon(AppIcons.PlaylistAdd, S.addToPlaylist, Modifier.size(22.dp), tint = Ink.TextSecondary)
+        }
+        RoundControl(size = 44, onClick = {
+            val track = Media.track(item)
+            when {
+                download == null || download.failed -> actions.download(track)
+                download.completed -> actions.removeDownload(track)
+            }
+        }) {
+            if (download == null || download.failed) {
+                Icon(AppIcons.Download, S.download, Modifier.size(22.dp), tint = Ink.TextSecondary)
+            } else {
+                DownloadBadge(download, 22.dp)
+            }
+        }
+        RoundControl(onClick = { LyricsView.shown = !LyricsView.shown }, size = 44) {
+            Icon(AppIcons.Lyrics, S.lyrics, Modifier.size(22.dp), tint = if (LyricsView.shown) Ink.Text else Ink.TextSecondary)
+        }
+        RoundControl(onClick = onQueue, size = 44) {
+            Icon(AppIcons.Queue, S.queue, Modifier.size(22.dp), tint = Ink.TextSecondary)
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullPlayer(
@@ -312,6 +451,7 @@ fun FullPlayer(
     actions: TrackActions,
 ) {
     val item = s.current ?: return
+    val context = LocalContext.current
     var showQueue by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Float?>(null) }
     // Where playback was when the drag began, to show how far it moves.
@@ -319,13 +459,18 @@ fun FullPlayer(
 
     // Like Apple Music: the cover steps back while paused and springs forward on play.
     val artScale by animateFloatAsState(if (s.isPlaying || s.isBuffering) 1f else 0.84f, Motion.lively(), label = "art")
-    var likePulse by remember { mutableStateOf(false) }
-    val heartScale by animateFloatAsState(
-        if (likePulse) 1.25f else 1f,
-        Motion.lively(),
-        finishedListener = { likePulse = false },
-        label = "heart",
-    )
+    val scope = rememberCoroutineScope()
+    // Right after the look is switched the new one shows through a veil that clears.
+    val veil = remember { Animatable(0f) }
+    val switchLook = {
+        val look = if (PlayerStyle.look == PlayerLook.Vinyl) PlayerLook.Classic else PlayerLook.Vinyl
+        // Undispatched: the veil is up before the first frame of the new look.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            veil.snapTo(1f)
+            veil.animateTo(0f, Motion.smooth())
+        }
+        Settings.setPlayerLook(context, look)
+    }
 
     Box(
         Modifier
@@ -337,9 +482,14 @@ fun FullPlayer(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { delta -> sheet.dragBy(delta) },
                 onDragStopped = { velocity -> sheet.settle(velocity) },
-            ),
+            )
+            .drawWithContent {
+                drawContent()
+                if (veil.value > 0f) drawRect(Ink.Background, alpha = veil.value.coerceAtMost(1f))
+            },
     ) {
-        // On its side the phone becomes a turntable (see VinylPlayer.kt).
+        // On its side the phone becomes a turntable (see VinylPlayer.kt), whichever look is picked:
+        // the classic one has no layout for a low, wide screen.
         if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             val length = s.durationMs.coerceAtLeast(1)
             VinylPlayer(
@@ -356,17 +506,7 @@ fun FullPlayer(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { NowPlayingText(item, big = true) }
-                    RoundControl(size = 44, onClick = {
-                        if (!favorite) likePulse = true
-                        actions.toggleFavorite(Media.track(item))
-                    }) {
-                        Icon(
-                            if (favorite) AppIcons.Heart else AppIcons.HeartOutline,
-                            if (favorite) S.removeFavorite else S.addFavorite,
-                            Modifier.size(24.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale },
-                            tint = if (favorite) Ink.Text else Ink.TextSecondary,
-                        )
-                    }
+                    LikeButton(item, favorite, actions, iconSize = 24)
                 }
                 LyricsPanel(Media.track(item), s, vm, Modifier.weight(1f).fillMaxWidth())
                 s.error?.let { Text(it, color = Ink.Error, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
@@ -389,6 +529,51 @@ fun FullPlayer(
                         Icon(AppIcons.Queue, S.queue, Modifier.size(20.dp), tint = Ink.TextSecondary)
                     }
                 }
+            }
+            return@Box
+        }
+
+        if (PlayerStyle.look == PlayerLook.Vinyl) {
+            val length = s.durationMs.coerceAtLeast(1)
+            VinylUpright(
+                s,
+                preview = preview,
+                onPreview = {
+                    if (preview == null && it != null) scrubFrom = s.positionMs
+                    preview = it
+                },
+                onSeek = { vm.seekTo((it * length).toLong()) },
+                wordsOpen = LyricsView.shown,
+                readout = { shown ->
+                    ScrubReadout(preview?.takeIf { shown }?.let { (it * length).toLong() }, scrubFrom, s.durationMs)
+                },
+                topBar = { PlayerTopBar(sheet, switchLook) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            NowPlayingText(item, big = true)
+                            // One line for both, so the words keep their room: trouble matters more than the wave.
+                            val error = s.error
+                            val wave = s.waveFrom?.takeIf { s.waveActive }
+                            if (error != null || wave != null) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    error ?: S.trackWave(wave?.title.orEmpty()),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (error != null) Ink.Error else Ink.TextMuted,
+                                    maxLines = if (error != null) 2 else 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        LikeButton(item, favorite, actions, iconSize = 26)
+                    }
+                },
+                words = { modifier -> LyricsPanel(Media.track(item), s, vm, modifier) },
+            ) {
+                Transport(s, vm, side = 60, play = 72)
+                Spacer(Modifier.height(4.dp))
+                TrackControls(s, vm, item, download, actions, onQueue = { showQueue = true })
             }
             return@Box
         }
@@ -420,14 +605,8 @@ fun FullPlayer(
                 .padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                Modifier
-                    .padding(top = 8.dp, bottom = 4.dp)
-                    .size(width = 40.dp, height = 5.dp)
-                    .clip(CircleShape)
-                    .background(Ink.Text.copy(alpha = 0.3f))
-                    .tappable { sheet.close() },
-            )
+            // PlayerTopBar lies here; it is wider than this column, so it's drawn over it, below.
+            Spacer(Modifier.height(PlayerTopBarHeight))
 
             // The cover, or the words in its place: they take all the height above the title, more
             // than the square cover had, so a few lines can be read ahead.
@@ -498,19 +677,7 @@ fun FullPlayer(
                         )
                     }
                 }
-                RoundControl(size = 44, onClick = {
-                    if (!favorite) likePulse = true
-                    actions.toggleFavorite(Media.track(item))
-                }) {
-                    Icon(
-                        if (favorite) AppIcons.Heart else AppIcons.HeartOutline,
-                        if (favorite) S.removeFavorite else S.addFavorite,
-                        Modifier
-                            .size(26.dp)
-                            .graphicsLayer { scaleX = heartScale; scaleY = heartScale },
-                        tint = if (favorite) Ink.Text else Ink.TextSecondary,
-                    )
-                }
+                LikeButton(item, favorite, actions, iconSize = 26)
             }
 
             Spacer(Modifier.height(20.dp))
@@ -535,60 +702,10 @@ fun FullPlayer(
             }
 
             Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RoundControl(onClick = vm::previous, size = 64) {
-                    Icon(AppIcons.Previous, S.previous, Modifier.size(40.dp), tint = Ink.Text)
-                }
-                RoundControl(onClick = vm::togglePlay, size = 84) { PlayPauseGlyph(s, 56) }
-                RoundControl(onClick = vm::next, size = 64) {
-                    Icon(AppIcons.Next, S.next, Modifier.size(40.dp), tint = Ink.Text)
-                }
-            }
+            Transport(s, vm, side = 64, play = 84)
 
             Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RoundControl(onClick = vm::toggleShuffle, size = 44) {
-                    Icon(AppIcons.Shuffle, S.shuffle, Modifier.size(22.dp), tint = if (s.shuffle) Ink.Text else Ink.TextMuted)
-                }
-                RoundControl(onClick = vm::cycleRepeat, size = 44) {
-                    Icon(
-                        if (s.repeatMode == Player.REPEAT_MODE_ONE) AppIcons.RepeatOne else AppIcons.Repeat,
-                        S.repeat,
-                        Modifier.size(22.dp),
-                        tint = if (s.repeatMode == Player.REPEAT_MODE_OFF) Ink.TextMuted else Ink.Text,
-                    )
-                }
-                RoundControl(onClick = { actions.addToPlaylist(Media.track(item)) }, size = 44) {
-                    Icon(AppIcons.PlaylistAdd, S.addToPlaylist, Modifier.size(22.dp), tint = Ink.TextSecondary)
-                }
-                RoundControl(size = 44, onClick = {
-                    val track = Media.track(item)
-                    when {
-                        download == null || download.failed -> actions.download(track)
-                        download.completed -> actions.removeDownload(track)
-                    }
-                }) {
-                    if (download == null || download.failed) {
-                        Icon(AppIcons.Download, S.download, Modifier.size(22.dp), tint = Ink.TextSecondary)
-                    } else {
-                        DownloadBadge(download, 22.dp)
-                    }
-                }
-                RoundControl(onClick = { LyricsView.shown = !LyricsView.shown }, size = 44) {
-                    Icon(AppIcons.Lyrics, S.lyrics, Modifier.size(22.dp), tint = if (LyricsView.shown) Ink.Text else Ink.TextSecondary)
-                }
-                RoundControl(onClick = { showQueue = true }, size = 44) {
-                    Icon(AppIcons.Queue, S.queue, Modifier.size(22.dp), tint = Ink.TextSecondary)
-                }
-            }
+            TrackControls(s, vm, item, download, actions, onQueue = { showQueue = true })
 
             Box(Modifier.height(32.dp), contentAlignment = Alignment.Center) {
                 s.error?.let {
@@ -596,6 +713,7 @@ fun FullPlayer(
                 }
             }
         }
+        Box(Modifier.statusBarsPadding()) { PlayerTopBar(sheet, switchLook) }
     }
 
     if (showQueue) {

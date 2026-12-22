@@ -8,6 +8,8 @@ import dev.echo.player.ui.Ink
 import dev.echo.player.ui.Lang
 import dev.echo.player.ui.Language
 import dev.echo.player.ui.Me
+import dev.echo.player.ui.PlayerLook
+import dev.echo.player.ui.PlayerStyle
 import dev.echo.player.ui.ThemeMode
 
 /**
@@ -22,6 +24,7 @@ object Settings {
         Ink.mode = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.Dark
         Lang.current = Language.of(prefs.getString("language", null)) ?: Language.ofSystem()
         BackdropImage.path = prefs.getString("backdrop", null)
+        PlayerStyle.look = PlayerLook.of(prefs.getString("playerStyle", null))
         Me.name = prefs.getString("profileName", null).orEmpty()
         Me.avatar = prefs.getString("avatar", null)
         Me.avatarId = prefs.getString("avatarId", null)
@@ -44,6 +47,12 @@ object Settings {
     fun setTheme(context: Context, mode: ThemeMode) {
         Ink.mode = mode
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("theme", mode.name).apply()
+    }
+
+    /** The look of the full-screen player: a record, until the plain cover is picked. */
+    fun setPlayerLook(context: Context, look: PlayerLook) {
+        PlayerStyle.look = look
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("playerStyle", look.name).apply()
     }
 
     fun setLanguage(context: Context, language: Language) {

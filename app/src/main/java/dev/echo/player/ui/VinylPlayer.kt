@@ -9,18 +9,26 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -35,16 +43,21 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
@@ -60,11 +73,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
@@ -73,6 +89,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Degrees a second at full speed: slow enough to read the cover, clearly turning. */
 private const val SPIN_SPEED = 24f
@@ -80,6 +97,23 @@ private const val SPIN_SPEED = 24f
 private const val SPIN_EASE = 2.2f
 /** The time arc reaches this far above and below the record's right-hand point. */
 internal const val ARC_HALF_DEG = 38f
+/** Upright, the arc hangs under the record and reaches this far to each side of its lowest point. */
+internal const val PORTRAIT_ARC_HALF_DEG = 48f
+
+/** How the full player looks: the cover as a record that spins, or as a plain square. */
+enum class PlayerLook {
+    Vinyl, Classic;
+
+    companion object {
+        /** The look saved under [name]; the record until one was picked. */
+        fun of(name: String?): PlayerLook = entries.find { it.name == name } ?: Vinyl
+    }
+}
+
+/** The look picked for the full player, saved by [dev.echo.player.Settings]. */
+object PlayerStyle {
+    var look by mutableStateOf(PlayerLook.Vinyl)
+}
 
 /**
  * The full player with the phone on its side: the cover is a record that spins, partly off the
@@ -120,7 +154,12 @@ internal fun VinylPlayer(
                 )
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { readout() }
             }
-            TimeArc(s, preview, onPreview, onSeek, centerX, centerY, arcRadius)
+            TimeArc(s, preview, onPreview, onSeek, ArcPlace(centerX, centerY, arcRadius, middle = 0f, half = ARC_HALF_DEG)) { shownMs ->
+                val end = ARC_HALF_DEG * PI.toFloat() / 180f
+                val x = centerX + arcRadius * cos(end) - 10.dp
+                ArcTime(shownMs, Modifier.absoluteOffset(x, centerY + arcRadius * sin(end) + 10.dp))
+                ArcTime(s.durationMs, Modifier.absoluteOffset(x, centerY - arcRadius * sin(end) - 26.dp))
+            }
             Column(
                 Modifier
                     .absoluteOffset(x = textStart)
@@ -130,6 +169,123 @@ internal fun VinylPlayer(
                     .padding(end = 20.dp, top = 14.dp, bottom = 10.dp),
             ) { content() }
         }
+    }
+}
+
+/**
+ * Where the record hangs on an upright screen. It is centred, partly off the top edge when the
+ * screen is short, with the time arc under it; everything else goes below [bottom]. With the words
+ * opened up it rises until only its lower edge and the arc are left.
+ */
+internal class UprightRecord(width: Dp, height: Dp, topInset: Dp, bottomInset: Dp) {
+    val radius = minOf(width * 0.45f, height * 0.25f, 240.dp)
+    val arcRadius = radius + 18.dp
+
+    /** The record's centre with the words opened up: the arc's ends come right under the buttons. */
+    val liftedY = topInset + PlayerTopBarHeight + 12.dp - arcRadius * cos(PORTRAIT_ARC_HALF_DEG * PI.toFloat() / 180f)
+
+    /** Its centre otherwise: the whole disc if a few lines of words still fit under it, else as much as leaves them room. */
+    val restY = run {
+        val words = maxOf(120.dp, height * 0.2f)
+        val roomy = height - bottomInset - UprightControls - words - ArcFoot - arcRadius
+        minOf(topInset + 8.dp + radius, roomy).coerceAtLeast(liftedY)
+    }
+
+    /** The end of the arc's room, for a record centred at [centerY]. */
+    fun bottom(centerY: Dp): Dp = centerY + arcRadius + ArcFoot
+}
+
+/** The row of small buttons at the top of the upright player. */
+internal val PlayerTopBarHeight = 48.dp
+/** Under the arc: the knob at its largest and a little air. */
+private val ArcFoot = 14.dp
+/** What the title and the two rows of buttons take under the record; the words get the rest. */
+private val UprightControls = 212.dp
+
+/**
+ * The full player as a record on an upright phone: the disc on top with the track's time as an arc
+ * under it, then [title], the [words] and the [controls]. [wordsOpen] lifts the record off the
+ * screen to give the words its place.
+ */
+@Composable
+internal fun VinylUpright(
+    s: PlayerUiState,
+    preview: Float?,
+    onPreview: (Float?) -> Unit,
+    onSeek: (Float) -> Unit,
+    wordsOpen: Boolean,
+    readout: @Composable (shown: Boolean) -> Unit,
+    topBar: @Composable () -> Unit,
+    title: @Composable () -> Unit,
+    words: @Composable (Modifier) -> Unit,
+    controls: @Composable ColumnScope.() -> Unit,
+) {
+    val item = s.current ?: return
+    val spin = rememberSpin(turning = s.isPlaying && !s.isBuffering)
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val lift by animateFloatAsState(if (wordsOpen) 1f else 0f, Motion.smooth(), label = "lift")
+    // While the time is dragged the record, or the words in its place, step back for the big figures.
+    val away by animateFloatAsState(if (preview != null) 0.35f else 1f, Motion.smooth(), label = "away")
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth
+        val place = remember(maxWidth, maxHeight, topInset, bottomInset) {
+            UprightRecord(maxWidth, maxHeight, topInset, bottomInset)
+        }
+        val centerX = width / 2
+        val centerY = lerp(place.restY, place.liftedY, lift)
+        val bottom = place.bottom(centerY)
+
+        Smoke(item.mediaId, spin::smoke, Modifier.fillMaxSize())
+        Record(
+            item.mediaMetadata.artworkUri,
+            angle = spin::angle,
+            modifier = Modifier
+                .absoluteOffset(centerX - place.radius, centerY - place.radius)
+                .oversized(place.radius * 2)
+                .graphicsLayer { alpha = away },
+        )
+        // The clock and the icons of the status bar stay readable over the disc in any theme.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(topInset + 20.dp)
+                .drawBehind { drawRect(Brush.verticalGradient(listOf(Ink.Background.copy(alpha = 0.85f), Ink.Background.copy(alpha = 0f)))) },
+        )
+        Box(
+            Modifier.fillMaxWidth().height(bottom - ArcFoot).padding(top = topInset),
+            contentAlignment = Alignment.Center,
+        ) { readout(!wordsOpen) }
+
+        val arc = ArcPlace(centerX, centerY, place.arcRadius, middle = 90f, half = PORTRAIT_ARC_HALF_DEG)
+        TimeArc(s, preview, onPreview, onSeek, arc) { shownMs ->
+            // In the corners the arc leaves as it curves away, just under its ends.
+            val side = (centerX - place.arcRadius * sin(PORTRAIT_ARC_HALF_DEG * PI.toFloat() / 180f) - 14.dp).coerceAtLeast(12.dp)
+            val inner = (centerX - side - 44.dp).coerceAtLeast(0.dp) / (place.arcRadius + 12.dp)
+            val y = centerY + (place.arcRadius + 12.dp) * sqrt((1f - inner * inner).coerceAtLeast(0f)) + 2.dp
+            ArcTime(shownMs, Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(side, y))
+            ArcTime(s.durationMs, Modifier.align(AbsoluteAlignment.TopRight).absoluteOffset(-side, y))
+        }
+
+        Column(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxHeight()
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .padding(top = bottom, bottom = bottomInset + 8.dp)
+                .padding(horizontal = 28.dp),
+        ) {
+            title()
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                words(Modifier.fillMaxSize().graphicsLayer { alpha = if (wordsOpen) away else 1f })
+                readout(wordsOpen)
+            }
+            Spacer(Modifier.height(4.dp))
+            controls()
+        }
+        Box(Modifier.padding(top = topInset)) { topBar() }
     }
 }
 
@@ -171,14 +327,34 @@ internal class Spin {
     }
 }
 
-/** The clock of the record: runs only while something moves; the frames stop by themselves in the background. */
+/** The shortest time between two pictures of the record: no more than about 72 of them a second. */
+private const val MIN_FRAME_NANOS = 13_300_000L
+
+/**
+ * Whether the record is redrawn at the frame that starts at [now], [last] being its previous one. A slow turn
+ * gains nothing from a 90 or 120 Hz screen, so there it takes every second frame: evenly, not in bursts.
+ */
+internal fun frameDue(last: Long, now: Long): Boolean = last == 0L || now - last >= MIN_FRAME_NANOS
+
+/**
+ * The clock of the record: runs only while something moves. The frames stop by themselves in the
+ * background and with the screen off, and a closed player isn't composed at all. With animations
+ * removed in the phone's settings the record stands still, as Compose's own endless animations do.
+ */
 @Composable
 private fun rememberSpin(turning: Boolean): Spin {
     val spin = remember { Spin() }
     LaunchedEffect(turning) {
+        val motion = currentCoroutineContext()[MotionDurationScale]
         var last = 0L
         while (turning || spin.speed > 0f) {
+            if (motion?.scaleFactor == 0f) {
+                spin.speed = 0f
+                snapshotFlow { motion.scaleFactor }.first { it > 0f }
+                last = 0L
+            }
             val now = withFrameNanos { it }
+            if (!frameDue(last, now)) continue
             if (last != 0L) spin.step(((now - last) / 1e9f).coerceIn(0f, 0.25f), turning)
             last = now
         }
@@ -198,14 +374,19 @@ private fun Record(cover: Any?, angle: () -> Float, modifier: Modifier) {
             filterQuality = FilterQuality.Medium,
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { rotationZ = angle() }
+                // The cover is drawn once into a layer of its own, and only that layer is turned.
+                .graphicsLayer {
+                    rotationZ = angle()
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
                 .padding(RecordRim)
                 .clip(CircleShape)
                 .background(Color(0xFF1C1C1E)),
         )
         // What doesn't turn: the grooves look the same all around, and light stays where the lamp is.
         Box(
-            Modifier.fillMaxSize().drawWithCache {
+            // Kept as a picture too: a dozen circles needn't be drawn anew for every frame under them.
+            Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
                 val r = size.minDimension / 2
                 val rim = RecordRim.toPx()
                 val step = 2.dp.toPx()
@@ -243,22 +424,44 @@ private fun Record(cover: Any?, angle: () -> Float, modifier: Modifier) {
 private val RecordRim = 22.dp
 private val VinylBlack = Color(0xFF08080A)
 
-/** 0..1 along the arc for an angle in degrees (0: straight right, positive: down); the track starts at the bottom. */
-internal fun arcProgress(degrees: Float): Float = ((ARC_HALF_DEG - degrees) / (2 * ARC_HALF_DEG)).coerceIn(0f, 1f)
+/**
+ * 0..1 along the arc for an angle in degrees from its middle (positive: clockwise). The track runs
+ * counter-clockwise: from the bottom up beside the record, from left to right under it.
+ */
+internal fun arcProgress(degrees: Float, half: Float = ARC_HALF_DEG): Float = ((half - degrees) / (2 * half)).coerceIn(0f, 1f)
 
 /** The angle of [progress] along the arc: [arcProgress] the other way. */
-internal fun arcDegrees(progress: Float): Float = ARC_HALF_DEG - progress.coerceIn(0f, 1f) * 2 * ARC_HALF_DEG
+internal fun arcDegrees(progress: Float, half: Float = ARC_HALF_DEG): Float = half - progress.coerceIn(0f, 1f) * 2 * half
 
-/** The track's time around the record: from the bottom up, with a knob that is dragged along it. */
+/** Where the time arc lies: around a centre, [half] degrees each way from [middle] (0: straight right, 90: down). */
+internal data class ArcPlace(val centerX: Dp, val centerY: Dp, val radius: Dp, val middle: Float, val half: Float) {
+    /** The angle of ([dx], [dy]) from the centre, counted from the arc's middle, in −180..180. */
+    fun degrees(dx: Float, dy: Float): Float {
+        val d = atan2(dy, dx) * 180f / PI.toFloat() - middle
+        return if (d < -180f) d + 360f else if (d > 180f) d - 360f else d
+    }
+}
+
+/** Whether a finger that moved by [move] from [at] (counted from the centre) goes along the arc, not across it. */
+internal fun alongArc(at: Offset, move: Offset): Boolean =
+    abs(at.x * move.y - at.y * move.x) >= abs(at.x * move.x + at.y * move.y)
+
+/** The colour of the time already played and of the knob. */
+private val ArcInk get() = Ink.Text
+
+/**
+ * The track's time around the record, with a knob that is dragged along it. The player itself is
+ * closed by pulling it down, so away from the knob the arc takes only a tap or a finger that
+ * moves along it; one that moves across it is left to the player.
+ */
 @Composable
 private fun TimeArc(
     s: PlayerUiState,
     preview: Float?,
     onPreview: (Float?) -> Unit,
     onSeek: (Float) -> Unit,
-    centerX: Dp,
-    centerY: Dp,
-    radius: Dp,
+    place: ArcPlace,
+    times: @Composable BoxScope.(shownMs: Long) -> Unit,
 ) {
     var held by remember { mutableStateOf(false) }
     val show by rememberUpdatedState(onPreview)
@@ -267,24 +470,45 @@ private fun TimeArc(
     val knob by animateFloatAsState(if (held) 10f else 6f, Motion.quick(), label = "knob")
     val thickness by animateFloatAsState(if (held) 5f else 3.5f, Motion.quick(), label = "arc")
     val shown = preview ?: (s.positionMs.toFloat() / s.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val played by rememberUpdatedState(shown)
     Box(
         Modifier
             .fillMaxSize()
-            .pointerInput(centerX, centerY, radius) {
-                val center = Offset(centerX.toPx(), centerY.toPx())
-                fun degrees(p: Offset) = atan2(p.y - center.y, p.x - center.x) * 180f / PI.toFloat()
+            .pointerInput(place) {
+                val center = Offset(place.centerX.toPx(), place.centerY.toPx())
+                val radius = place.radius.toPx()
+                fun degrees(p: Offset) = place.degrees(p.x - center.x, p.y - center.y)
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val off = abs(hypot(down.position.x - center.x, down.position.y - center.y) - radius.toPx())
-                    if (!ready || off > 26.dp.toPx() || abs(degrees(down.position)) > ARC_HALF_DEG + 5f) return@awaitEachGesture
-                    down.consume()
+                    val off = abs(hypot(down.position.x - center.x, down.position.y - center.y) - radius)
+                    if (!ready || off > 26.dp.toPx() || abs(degrees(down.position)) > place.half + 5f) return@awaitEachGesture
+                    val a = (place.middle + arcDegrees(played, place.half)) * PI.toFloat() / 180f
+                    val knobAt = Offset(center.x + radius * cos(a), center.y + radius * sin(a))
+                    var start = down
+                    if ((down.position - knobAt).getDistance() > 26.dp.toPx()) {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                            if (change == null || change.isConsumed) return@awaitEachGesture
+                            if (!change.pressed) {
+                                change.consume()
+                                seek(arcProgress(degrees(change.position), place.half))
+                                return@awaitEachGesture
+                            }
+                            val move = change.position - down.position
+                            if (move.getDistance() < viewConfiguration.touchSlop) continue
+                            if (!alongArc(down.position - center, move)) return@awaitEachGesture
+                            start = change
+                            break
+                        }
+                    }
+                    start.consume()
                     held = true
                     try {
-                        var at = arcProgress(degrees(down.position))
+                        var at = arcProgress(degrees(start.position), place.half)
                         show(at)
                         val finished = drag(down.id) { change ->
                             change.consume()
-                            at = arcProgress(degrees(change.position))
+                            at = arcProgress(degrees(change.position), place.half)
                             show(at)
                         }
                         if (finished) seek(at)
@@ -296,30 +520,25 @@ private fun TimeArc(
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val r = radius.toPx()
-            val center = Offset(centerX.toPx(), centerY.toPx())
+            val r = place.radius.toPx()
+            val center = Offset(place.centerX.toPx(), place.centerY.toPx())
+            val from = place.middle + place.half
             val topLeft = Offset(center.x - r, center.y - r)
             val box = Size(r * 2, r * 2)
             val stroke = Stroke(thickness.dp.toPx(), cap = StrokeCap.Round)
-            drawArc(Ink.Text.copy(alpha = 0.2f), -ARC_HALF_DEG, 2 * ARC_HALF_DEG, false, topLeft, box, style = stroke)
-            drawArc(Ink.Text, ARC_HALF_DEG, -shown * 2 * ARC_HALF_DEG, false, topLeft, box, style = stroke)
-            val a = arcDegrees(shown) * PI.toFloat() / 180f
-            drawCircle(Ink.Text, knob.dp.toPx(), Offset(center.x + r * cos(a), center.y + r * sin(a)))
+            drawArc(Ink.Text.copy(alpha = 0.2f), from, -2 * place.half, false, topLeft, box, style = stroke)
+            drawArc(ArcInk, from, -shown * 2 * place.half, false, topLeft, box, style = stroke)
+            val a = (place.middle + arcDegrees(shown, place.half)) * PI.toFloat() / 180f
+            drawCircle(ArcInk, knob.dp.toPx(), Offset(center.x + r * cos(a), center.y + r * sin(a)))
         }
-        val end = ARC_HALF_DEG * PI.toFloat() / 180f
-        val x = centerX + radius * cos(end) - 10.dp
-        val style = MaterialTheme.typography.labelSmall.merge(Figures)
-        Text(
-            formatTime((shown * s.durationMs).toLong()),
-            style = style, color = Ink.TextSecondary,
-            modifier = Modifier.absoluteOffset(x, centerY + radius * sin(end) + 10.dp),
-        )
-        Text(
-            formatTime(s.durationMs),
-            style = style, color = Ink.TextSecondary,
-            modifier = Modifier.absoluteOffset(x, centerY - radius * sin(end) - 26.dp),
-        )
+        times((shown * s.durationMs).toLong())
     }
+}
+
+/** A small time at an end of the arc. */
+@Composable
+private fun ArcTime(ms: Long, modifier: Modifier) {
+    Text(formatTime(ms), style = MaterialTheme.typography.labelSmall.merge(Figures), color = Ink.TextSecondary, modifier = modifier)
 }
 
 /**
@@ -336,16 +555,21 @@ private fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
     val appear by animateFloatAsState(if (image != null) 1f else 0f, Motion.smooth(), label = "smoke")
     val start = remember(seed) { abs(seed.hashCode() % 1000).toFloat() }
     val light = Ink.palette.light
-    Canvas(modifier) {
+    // A layer of its own: the smoke's every frame redraws the smoke, not the texts and buttons over it.
+    Canvas(modifier.graphicsLayer()) {
         drawRect(Ink.Background)
         if (image == null) return@Canvas
         val t = seconds() + start
         fun layer(scale: Float, mirrored: Boolean, dx: Float, dy: Float, turn: Float, alpha: Float) {
-            // Always bigger than the window, whatever its shape, with room to drift.
-            val fit = maxOf(size.width / image.width, size.height / image.height) * scale
+            // Always bigger than the window, whatever its shape, with room to drift. The picture is
+            // wide, so on an upright screen it lies on its side: less of it is stretched away.
+            val upright = size.height > size.width
+            val across = if (upright) image.height else image.width
+            val down = if (upright) image.width else image.height
+            val fit = maxOf(size.width / across, size.height / down) * scale
             withTransform({
                 translate(size.width / 2 + dx * size.width, size.height / 2 + dy * size.height)
-                rotate(turn, Offset.Zero)
+                rotate(if (upright) turn + 90f else turn, Offset.Zero)
                 scale(if (mirrored) -fit else fit, fit, Offset.Zero)
                 translate(-image.width / 2f, -image.height / 2f)
             }) {

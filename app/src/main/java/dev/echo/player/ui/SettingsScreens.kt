@@ -171,6 +171,15 @@ fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
         BackdropRow()
         Note(S.backdropHint)
 
+        SectionTitle(S.playerStyle)
+        Segmented(
+            options = PlayerLook.entries.map { if (it == PlayerLook.Vinyl) S.playerVinyl else S.playerClassic },
+            selected = PlayerStyle.look.ordinal,
+            onSelect = { Settings.setPlayerLook(context, PlayerLook.entries[it]) },
+            modifier = Modifier.padding(horizontal = ScreenPadding),
+        )
+        Note(S.playerStyleHint)
+
         SectionTitle(S.crossfade)
         var fade by remember { mutableStateOf(Settings.crossfade(context)) }
         val fades = dev.echo.player.playback.TrackFade.choices

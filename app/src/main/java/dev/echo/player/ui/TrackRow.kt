@@ -62,6 +62,8 @@ class TrackActions(
     val removeDownload: (Track) -> Unit,
     /** Plays it, then an endless run of music like it. */
     val startWave: (Track) -> Unit,
+    /** Opens the page of its (first) artist. */
+    val goToArtist: (Track) -> Unit,
 )
 
 @Composable
@@ -275,6 +277,7 @@ fun TrackMenu(
         item(S.playNext, AppIcons.Next) { actions.playNext(track) }
         item(S.addToQueue, AppIcons.Queue) { actions.addToQueue(track) }
         item(S.addToPlaylist, AppIcons.PlaylistAdd) { actions.addToPlaylist(track) }
+        if (track.artist.isNotBlank()) item(S.goToArtist, AppIcons.Person) { actions.goToArtist(track) }
         item(
             if (favorite) S.removeFavorite else S.addFavorite,
             if (favorite) AppIcons.Heart else AppIcons.HeartOutline,
@@ -371,6 +374,8 @@ internal fun sizedCover(url: String, px: Int): String {
         }
         "googleusercontent.com" in url || "ggpht.com" in url ->
             url.replace(Regex("=w\\d+-h\\d+[^/]*$"), "=w$step-h$step-l90-rj")
+        // Album covers on the artist pages.
+        "dzcdn.net/images/" in url -> url.replace(Regex("/\\d+x\\d+-"), "/${step}x$step-")
         else -> url
     }
 }

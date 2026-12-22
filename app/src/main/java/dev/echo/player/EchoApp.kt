@@ -8,10 +8,13 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import dev.echo.player.data.Artists
+import dev.echo.player.data.Catalog
 import dev.echo.player.data.Library
 import dev.echo.player.data.LrcLib
 import dev.echo.player.data.LyricsCache
 import dev.echo.player.data.LyricsStore
+import dev.echo.player.data.MatchCache
 import dev.echo.player.data.MixStore
 import dev.echo.player.data.OkHttpDownloader
 import dev.echo.player.playback.AudioQuality
@@ -87,6 +90,12 @@ class EchoApp : Application() {
 
     /** Lives as long as the process: sync keeps going whether the screen is open or not. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Artist and album pages: lists from Deezer's open catalog, the music found on YouTube. */
+    val artists by lazy {
+        Artists(appScope, Catalog(http), search = { YouTube.search(it).tracks }, known = MatchCache(File(cacheDir, "matches.json")))
+    }
+
     private val supabase by lazy { Supabase(http) }
 
     /** Optional account: signed in, favorites and playlists follow the listener between devices. */

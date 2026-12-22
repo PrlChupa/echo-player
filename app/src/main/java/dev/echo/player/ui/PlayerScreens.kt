@@ -152,7 +152,7 @@ fun PlayPauseGlyph(s: PlayerUiState, size: Int = 24, tint: Color = Ink.Text) {
 
 /** Title and artist that roll to the next track instead of blinking. */
 @Composable
-private fun NowPlayingText(item: MediaItem, big: Boolean, modifier: Modifier = Modifier) {
+private fun NowPlayingText(item: MediaItem, big: Boolean, modifier: Modifier = Modifier, onArtist: (() -> Unit)? = null) {
     AnimatedContent(
         targetState = item.mediaId to (item.title to item.artist),
         transitionSpec = {
@@ -177,6 +177,7 @@ private fun NowPlayingText(item: MediaItem, big: Boolean, modifier: Modifier = M
                 color = Ink.TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (onArtist != null && text.second.isNotBlank()) Modifier.tappable(onClick = onArtist) else Modifier,
             )
         }
     }
@@ -355,7 +356,7 @@ fun FullPlayer(
                 },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { NowPlayingText(item, big = true) }
+                    Box(Modifier.weight(1f)) { NowPlayingText(item, big = true, onArtist = { actions.goToArtist(Media.track(item)) }) }
                     RoundControl(size = 44, onClick = {
                         if (!favorite) likePulse = true
                         actions.toggleFavorite(Media.track(item))
@@ -485,7 +486,7 @@ fun FullPlayer(
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    NowPlayingText(item, big = true)
+                    NowPlayingText(item, big = true, onArtist = { actions.goToArtist(Media.track(item)) })
                     // Which track this endless queue grew from.
                     s.waveFrom?.takeIf { s.waveActive }?.let {
                         Spacer(Modifier.height(4.dp))

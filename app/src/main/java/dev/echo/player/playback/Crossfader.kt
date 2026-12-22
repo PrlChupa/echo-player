@@ -51,6 +51,21 @@ class Crossfader(
 
     val isFading: Boolean get() = outgoing != null
 
+    /** How loud everything is, 0..1: the sleep timer turns it down, over whatever a fade is doing. */
+    var level = 1f
+        set(value) {
+            field = value
+            applyVolumes()
+        }
+    /** The fade's own share of each track's volume. */
+    private var outGain = 1f
+    private var inGain = 1f
+
+    private fun applyVolumes() {
+        outgoing?.volume = outGain * level
+        active.volume = inGain * level
+    }
+
     /** On the session's player only: starts watching when it plays, and ends a fade on any user action. */
     private val watcher = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -163,7 +178,9 @@ class Crossfader(
         if (from.currentMediaItemIndex + 1 < from.mediaItemCount) {
             from.removeMediaItems(from.currentMediaItemIndex + 1, from.mediaItemCount)
         }
-        to.volume = 0f
+        outGain = 1f
+        inGain = 0f
+        applyVolumes()
         to.play()
 
         fading = scope.launch {
@@ -171,8 +188,9 @@ class Crossfader(
             while (true) {
                 val progress = (SystemClock.elapsedRealtime() - began).toFloat() / fadeMs
                 val (out, into) = CrossfadeCurve.gains(progress)
-                from.volume = out
-                to.volume = into
+                outGain = out
+                inGain = into
+                applyVolumes()
                 if (progress >= 1f) break
                 delay(FRAME_MS)
             }
@@ -186,7 +204,8 @@ class Crossfader(
         outgoing = null
         fading?.cancel()
         fading = null
-        active.volume = 1f
+        inGain = 1f
+        applyVolumes()
         from.stop()
         from.clearMediaItems()
         from.volume = 1f

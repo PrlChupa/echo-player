@@ -24,6 +24,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Owns the player. Runs in the foreground while music plays, so it keeps going with the screen off. */
@@ -102,14 +104,15 @@ class PlaybackService : MediaSessionService() {
         val taste = TasteListener(app)
         val wave = WaveExtender(app)
         prefetch = Prefetch(app, scope) { active }
-        val listeners = listOf(JournalListener, RecoveryListener { active }, taste, wave, prefetch)
+        val listeners = listOf(JournalListener, RecoveryListener { active }, taste, wave, prefetch, SleepListener(app, taste))
         listeners.forEach(player::addListener)
 
         crossfader = Crossfader(
             scope = scope,
             first = player,
             makeSpare = { build(main = false) },
-            settingMs = { Settings.crossfade(this) * 1000L },
+            // Stopping at the end of this track, there's no next one to fade into.
+            settingMs = { if (app.sleep.state.value == SleepState.EndOfTrack) 0 else Settings.crossfade(this) * 1000L },
             handOver = { from, to ->
                 listeners.forEach { from.removeListener(it); to.addListener(it) }
                 // Focus moves before the new one plays: let go first, so it isn't taken from ourselves.
@@ -126,6 +129,26 @@ class PlaybackService : MediaSessionService() {
             },
             heardToEnd = { item -> taste.count(Media.track(item), completed = true, skipped = false) },
         )
+
+        app.sleep.music = object : SleepTimer.Music {
+            override val playing: Boolean
+                get() = active.playWhenReady && active.playbackState != Player.STATE_IDLE && active.playbackState != Player.STATE_ENDED
+
+            override fun level(level: Float) {
+                crossfader.level = level
+            }
+
+            override fun pause() {
+                Journal.log("таймер сна: пауза")
+                active.pause()
+            }
+        }
+        // The player itself stops exactly where the track ends, whatever comes next or repeats.
+        // No fade starts meanwhile (see settingMs), so the player this is set on stays the active one.
+        scope.launch {
+            app.sleep.state.map { it == SleepState.EndOfTrack }.distinctUntilChanged()
+                .collect { active.pauseAtEndOfMediaItems = it }
+        }
 
         val openApp = PendingIntent.getActivity(
             this, 0,
@@ -158,6 +181,11 @@ class PlaybackService : MediaSessionService() {
         Journal.log("сервис: уничтожен")
         // Listens recorded in the last moments are still waiting for the debounced save.
         (application as EchoApp).library.flush()
+        // No player, nothing to stop.
+        (application as EchoApp).sleep.run {
+            cancel()
+            music = null
+        }
         prefetch.release()
         scope.cancel()
         session?.run {
@@ -262,6 +290,19 @@ class PlaybackService : MediaSessionService() {
 
         companion object {
             const val SKIP_MS = 30_000L
+        }
+    }
+
+    /** "At the end of the track": the player has just paused there; back to its start, as a track that stopped. */
+    private inner class SleepListener(private val app: EchoApp, private val taste: TasteListener) : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady || reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) return
+            if (!app.sleep.stopsHere()) return
+            Journal.log("таймер сна: трек кончился, стоп")
+            // Heard to the end, though no next track came to say so.
+            active.currentMediaItem?.let { taste.count(Media.track(it), completed = true, skipped = false) }
+            // Also takes the player out of "queue ended", which would have the wave add more and play on.
+            active.seekTo(0)
         }
     }
 

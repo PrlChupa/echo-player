@@ -1,6 +1,7 @@
 package dev.echo.player
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
@@ -20,6 +21,7 @@ import dev.echo.player.data.YouTube
 import dev.echo.player.playback.ChunkedDataSource
 import dev.echo.player.playback.Downloads
 import dev.echo.player.playback.Media
+import dev.echo.player.playback.SleepTimer
 import dev.echo.player.sync.CloudSync
 import dev.echo.player.ui.DeviceProfile
 import dev.echo.player.sync.Login
@@ -28,6 +30,7 @@ import dev.echo.player.sync.SessionFile
 import dev.echo.player.sync.Supabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -80,6 +83,9 @@ class EchoApp : Application() {
 
     /** "Твои миксы": five mixes a day of what is listened to, remade at each start and every hour. */
     val mixes by lazy { MixStore(File(filesDir, "mixes.json"), library) }
+
+    /** Stops the music by itself; here, so it goes on counting with the screen closed. */
+    val sleep by lazy { SleepTimer(MainScope(), clock = SystemClock::elapsedRealtime) }
     val downloads by lazy { Downloads(this, streamSource) }
 
     /** Song words from LRCLIB, remembered on disk beside the cached audio (the system may clear both). */

@@ -356,6 +356,7 @@ fun FullPlayer(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { NowPlayingText(item, big = true) }
+                    SleepButton()
                     RoundControl(size = 44, onClick = {
                         if (!favorite) likePulse = true
                         actions.toggleFavorite(Media.track(item))
@@ -498,6 +499,7 @@ fun FullPlayer(
                         )
                     }
                 }
+                SleepButton()
                 RoundControl(size = 44, onClick = {
                     if (!favorite) likePulse = true
                     actions.toggleFavorite(Media.track(item))

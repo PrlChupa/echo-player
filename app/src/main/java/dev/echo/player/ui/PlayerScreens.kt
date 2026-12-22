@@ -128,7 +128,7 @@ fun rememberPlayerSheetState(): PlayerSheetState {
 }
 
 @Composable
-fun PlayPauseGlyph(s: PlayerUiState, size: Int = 24, tint: Color = Ink.Text) {
+fun PlayPauseGlyph(s: PlayerUiState, size: Int = 24, tint: Color = Ink.Accent) {
     val state = when {
         s.isBuffering && !s.isPlaying -> 2
         s.isPlaying -> 1
@@ -232,7 +232,7 @@ fun MiniPlayer(s: PlayerUiState, vm: PlayerViewModel, sheet: PlayerSheetState, m
         ) {
             drawRoundRect(Ink.Text.copy(alpha = 0.12f), cornerRadius = CornerRadius(1f))
             drawRoundRect(
-                Ink.Text.copy(alpha = 0.75f),
+                Ink.Accent.copy(alpha = 0.75f),
                 size = Size(size.width * progress, size.height),
                 cornerRadius = CornerRadius(1f),
             )
@@ -278,7 +278,7 @@ private fun Scrubber(
             val r = CornerRadius(size.height / 2)
             drawRoundRect(Ink.Text.copy(alpha = 0.16f), cornerRadius = r)
             drawRoundRect(
-                Ink.Text.copy(alpha = if (drag != null) 1f else 0.8f),
+                Ink.Accent.copy(alpha = if (drag != null) 1f else 0.8f),
                 topLeft = Offset.Zero,
                 size = Size(size.width * shown, size.height),
                 cornerRadius = r,
@@ -364,7 +364,7 @@ fun FullPlayer(
                             if (favorite) AppIcons.Heart else AppIcons.HeartOutline,
                             if (favorite) S.removeFavorite else S.addFavorite,
                             Modifier.size(24.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale },
-                            tint = if (favorite) Ink.Text else Ink.TextSecondary,
+                            tint = if (favorite) Ink.Accent else Ink.TextSecondary,
                         )
                     }
                 }
@@ -376,7 +376,7 @@ fun FullPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RoundControl(onClick = vm::toggleShuffle, size = 44) {
-                        Icon(AppIcons.Shuffle, S.shuffle, Modifier.size(20.dp), tint = if (s.shuffle) Ink.Text else Ink.TextMuted)
+                        Icon(AppIcons.Shuffle, S.shuffle, Modifier.size(20.dp), tint = if (s.shuffle) Ink.Accent else Ink.TextMuted)
                     }
                     RoundControl(onClick = vm::previous, size = 52) {
                         Icon(AppIcons.Previous, S.previous, Modifier.size(32.dp), tint = Ink.Text)
@@ -508,7 +508,7 @@ fun FullPlayer(
                         Modifier
                             .size(26.dp)
                             .graphicsLayer { scaleX = heartScale; scaleY = heartScale },
-                        tint = if (favorite) Ink.Text else Ink.TextSecondary,
+                        tint = if (favorite) Ink.Accent else Ink.TextSecondary,
                     )
                 }
             }
@@ -556,14 +556,14 @@ fun FullPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RoundControl(onClick = vm::toggleShuffle, size = 44) {
-                    Icon(AppIcons.Shuffle, S.shuffle, Modifier.size(22.dp), tint = if (s.shuffle) Ink.Text else Ink.TextMuted)
+                    Icon(AppIcons.Shuffle, S.shuffle, Modifier.size(22.dp), tint = if (s.shuffle) Ink.Accent else Ink.TextMuted)
                 }
                 RoundControl(onClick = vm::cycleRepeat, size = 44) {
                     Icon(
                         if (s.repeatMode == Player.REPEAT_MODE_ONE) AppIcons.RepeatOne else AppIcons.Repeat,
                         S.repeat,
                         Modifier.size(22.dp),
-                        tint = if (s.repeatMode == Player.REPEAT_MODE_OFF) Ink.TextMuted else Ink.Text,
+                        tint = if (s.repeatMode == Player.REPEAT_MODE_OFF) Ink.TextMuted else Ink.Accent,
                     )
                 }
                 RoundControl(onClick = { actions.addToPlaylist(Media.track(item)) }, size = 44) {
@@ -668,13 +668,13 @@ private fun QueueList(s: PlayerUiState, vm: PlayerViewModel) {
                         Artwork(item.mediaMetadata.artworkUri, 40.dp, corner = 6.dp)
                         if (current) {
                             Box(
-                                Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f)),
+                                Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Ink.palette.coverVeil),
                                 contentAlignment = Alignment.Center,
-                            ) { LevelMeter(s.isPlaying, color = Color.White) }
+                            ) { LevelMeter(s.isPlaying, color = Ink.palette.onCover) }
                         }
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Ink.Text, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal)
+                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current) Ink.Accent else Ink.Text, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal)
                         Text(item.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = Ink.TextSecondary)
                     }
                     if (!current) {

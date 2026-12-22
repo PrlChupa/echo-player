@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -155,6 +156,13 @@ class MainActivity : ComponentActivity() {
                     val bars = if (light) SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                     else SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                     enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                }
+                // What shows for a moment where nothing is drawn yet, like behind a turning screen:
+                // a colour theme's own ground instead of the launch screen's black.
+                val palette = Ink.palette
+                LaunchedEffect(palette) {
+                    val ground = if (palette.colored) palette.background else Color.Black
+                    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(ground.toArgb()))
                 }
                 AppRoot(showWaveHint = showWaveHint)
             }

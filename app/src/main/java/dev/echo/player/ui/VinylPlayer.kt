@@ -302,9 +302,9 @@ private fun TimeArc(
             val box = Size(r * 2, r * 2)
             val stroke = Stroke(thickness.dp.toPx(), cap = StrokeCap.Round)
             drawArc(Ink.Text.copy(alpha = 0.2f), -ARC_HALF_DEG, 2 * ARC_HALF_DEG, false, topLeft, box, style = stroke)
-            drawArc(Ink.Text, ARC_HALF_DEG, -shown * 2 * ARC_HALF_DEG, false, topLeft, box, style = stroke)
+            drawArc(Ink.Accent, ARC_HALF_DEG, -shown * 2 * ARC_HALF_DEG, false, topLeft, box, style = stroke)
             val a = arcDegrees(shown) * PI.toFloat() / 180f
-            drawCircle(Ink.Text, knob.dp.toPx(), Offset(center.x + r * cos(a), center.y + r * sin(a)))
+            drawCircle(Ink.Accent, knob.dp.toPx(), Offset(center.x + r * cos(a), center.y + r * sin(a)))
         }
         val end = ARC_HALF_DEG * PI.toFloat() / 180f
         val x = centerX + radius * cos(end) - 10.dp
@@ -354,7 +354,7 @@ private fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
                     dstSize = IntSize(image.width, image.height),
                     alpha = alpha * appear,
                     // White smoke on black; on the light theme the same smoke as shade.
-                    colorFilter = if (light) SmokeShade else null,
+                    colorFilter = Ink.palette.smoke ?: if (light) SmokeShade else null,
                     filterQuality = FilterQuality.Low,
                 )
             }

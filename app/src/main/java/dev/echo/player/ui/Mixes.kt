@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -208,7 +209,7 @@ private const val GRID = 18
 private const val COLUMNS = GRID + 1
 /** The size the desktop's cover was drawn for; the lettering scales from it. */
 private const val DESIGN_SIZE = 168f
-/** The cover is its own small artwork: always black with white dots, in the light theme too. */
+/** The cover is its own small artwork: black with white dots in the light theme too; a colour theme prints it in its own. */
 private val CoverInk = Color(0xFF0A0A0B)
 
 /** Where dot ([row], [col]) sits on the cover, 0 until 1 each way. Every other row is shifted by half. */
@@ -285,6 +286,10 @@ private suspend fun loadHalftone(context: android.content.Context, url: String):
 fun MixCover(index: Int, thumbnail: String?, size: Dp, corner: Dp = 12.dp) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(corner)
+    // In a colour theme the print is in its colours; the dots are always the light part.
+    val palette = Ink.palette
+    val paper = if (!palette.colored) CoverInk else if (palette.light) lerp(palette.accent, Color.Black, 0.35f) else palette.raised
+    val dots = if (!palette.colored) Color.White else if (palette.light) palette.background else palette.accent
     val placeholder = remember(index) { placeholderTone(index) }
     var tone by remember(thumbnail) { mutableStateOf(thumbnail?.let { synchronized(halftones) { halftones[it] } }) }
     val arrive = remember(thumbnail) { Animatable(if (tone != null) 1f else 0f) }
@@ -296,11 +301,11 @@ fun MixCover(index: Int, thumbnail: String?, size: Dp, corner: Dp = 12.dp) {
         arrive.animateTo(1f, tween(450))
     }
 
-    Box(Modifier.size(size).clip(shape).background(CoverInk).border(0.75.dp, Color.White.copy(alpha = 0.08f), shape)) {
+    Box(Modifier.size(size).clip(shape).background(paper).border(0.75.dp, Color.White.copy(alpha = 0.08f), shape)) {
         Canvas(Modifier.fillMaxSize()) {
             val pitch = this.size.width / GRID
             val maxRadius = pitch * 0.56f
-            val dot = Color.White.copy(alpha = 0.82f)
+            val dot = dots.copy(alpha = 0.82f)
             val target = tone
             val t = arrive.value
             for (r in 0 until GRID) {
@@ -314,7 +319,7 @@ fun MixCover(index: Int, thumbnail: String?, size: Dp, corner: Dp = 12.dp) {
                 }
             }
             // Darker towards the bottom, so the name reads over any picture.
-            drawRect(Brush.verticalGradient(0.45f to Color.Transparent, 1f to CoverInk.copy(alpha = 0.92f)))
+            drawRect(Brush.verticalGradient(0.45f to Color.Transparent, 1f to paper.copy(alpha = 0.92f)))
             drawEchoMark(Offset(this.size.width * 0.075f, this.size.width * 0.075f), this.size.width * 0.12f)
         }
         // From dp, not sp: the lettering is part of the picture and must not grow with the phone's font size.

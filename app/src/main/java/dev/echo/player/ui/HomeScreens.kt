@@ -56,6 +56,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
 import kotlinx.coroutines.delay
 import kotlin.math.asin
 import androidx.compose.ui.geometry.Size
@@ -161,13 +166,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMark(cycle: Flo
         val stroke = Stroke(width = width, cap = StrokeCap.Round)
         val topLeft = Offset(center.x - r, center.y - r)
         val arcSize = Size(r * 2, r * 2)
-        val color = Ink.Text.copy(alpha = alpha)
+        val color = Ink.Accent.copy(alpha = alpha)
         drawArc(color, -half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
         drawArc(color, 180f - half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
     }
     val sinceEmit = (cycle * ARCS) % 1f
     val pulse = 1f + 0.12f * (1f - sinceEmit).let { it * it * it }
-    drawCircle(Ink.Text, radius = 6.dp.toPx() * pulse, center = center)
+    drawCircle(Ink.Accent, radius = 6.dp.toPx() * pulse, center = center)
 }
 
 /** Each arc of the mark at [cycle]: its radius, half sweep in degrees, stroke width and alpha. */
@@ -272,7 +277,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDust(dust: Dust
         if (a <= 0.01f) continue
         val side = s * (1f - 0.5f * t)
         drawRect(
-            Ink.Text.copy(alpha = a),
+            Ink.Accent.copy(alpha = a),
             topLeft = Offset(dust.x[i] + dust.dx[i] * travel - side / 2, dust.y[i] + dust.dy[i] * travel - side / 2),
             size = Size(side, side),
         )
@@ -303,7 +308,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEqualizer(rise:
         val h = (barWidth + (tallest - barWidth) * level) * grow
         val x = center.x - span / 2 + step * i + (step - barWidth) / 2
         drawRoundRect(
-            Ink.Text.copy(alpha = (0.45f + 0.55f * level) * grow),
+            Ink.Accent.copy(alpha = (0.45f + 0.55f * level) * grow),
             topLeft = Offset(x, base - h.coerceAtLeast(barWidth * grow)),
             size = Size(barWidth, h.coerceAtLeast(barWidth * grow)),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2),
@@ -451,18 +456,26 @@ fun SectionTitle(text: String) {
 
 /** iOS-style segmented control: the thumb slides with a spring. */
 @Composable
-fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun Segmented(
+    options: List<String>,
+    /** Outside the options (-1) when none of them is the choice: then there is no thumb. */
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 36.dp,
+) {
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .height(height)
             .clip(RoundedCornerShape(10.dp))
             .background(Ink.Surface)
-            .padding(2.dp),
+            .padding(2.dp)
+            .selectableGroup(),
     ) {
         val width = maxWidth / options.size
-        val thumbX by animateDpAsState(width * selected, Motion.sheet(), label = "segment")
-        Box(
+        val thumbX by animateDpAsState(width * selected.coerceAtLeast(0), Motion.sheet(), label = "segment")
+        if (selected in options.indices) Box(
             Modifier
                 .offset(x = thumbX)
                 .width(width)
@@ -476,6 +489,10 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
                     Modifier
                         .weight(1f)
                         .fillMaxSize()
+                        .semantics(mergeDescendants = true) {
+                            role = Role.RadioButton
+                            this.selected = i == selected
+                        }
                         .tappable(pressed = 0.97f) { onSelect(i) },
                     contentAlignment = Alignment.Center,
                 ) {

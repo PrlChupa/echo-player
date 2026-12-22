@@ -209,13 +209,13 @@ private fun backdropBitmap(): State<ImageBitmap?> {
 @Composable
 fun Backdrop(modifier: Modifier = Modifier) {
     val bitmap by backdropBitmap()
-    val light = Ink.palette.light
+    val veil = Ink.palette.pictureVeil
     Crossfade(bitmap, modifier.fillMaxSize(), animationSpec = tween(450), label = "backdrop") { picture ->
         if (picture != null) {
             Box(Modifier.fillMaxSize().graphicsLayer()) {
-                // In color, as on the desktop: the picture is yours; the veil keeps Echo's own black and white.
+                // In color, as on the desktop: the picture is yours; the veil keeps Echo's own colours.
                 Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(if (light) Color.White.copy(alpha = 0.62f) else Color.Black.copy(alpha = 0.6f)))
+                Box(Modifier.fillMaxSize().background(veil))
             }
         }
     }

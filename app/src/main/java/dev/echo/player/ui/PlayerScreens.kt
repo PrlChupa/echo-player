@@ -1,5 +1,6 @@
 package dev.echo.player.ui
 
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.unit.sp
@@ -76,6 +77,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -337,6 +339,60 @@ fun FullPlayer(
                 onDragStopped = { velocity -> sheet.settle(velocity) },
             ),
     ) {
+        // On its side the phone becomes a turntable (see VinylPlayer.kt).
+        if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            val length = s.durationMs.coerceAtLeast(1)
+            VinylPlayer(
+                s,
+                preview = preview,
+                onPreview = {
+                    if (preview == null && it != null) scrubFrom = s.positionMs
+                    preview = it
+                },
+                onSeek = { vm.seekTo((it * length).toLong()) },
+                readout = {
+                    ScrubReadout(preview?.let { (it * length).toLong() }, scrubFrom, s.durationMs)
+                },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { NowPlayingText(item, big = true) }
+                    RoundControl(size = 44, onClick = {
+                        if (!favorite) likePulse = true
+                        actions.toggleFavorite(Media.track(item))
+                    }) {
+                        Icon(
+                            if (favorite) AppIcons.Heart else AppIcons.HeartOutline,
+                            if (favorite) S.removeFavorite else S.addFavorite,
+                            Modifier.size(24.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale },
+                            tint = if (favorite) Ink.Text else Ink.TextSecondary,
+                        )
+                    }
+                }
+                LyricsPanel(Media.track(item), s, vm, Modifier.weight(1f).fillMaxWidth())
+                s.error?.let { Text(it, color = Ink.Error, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RoundControl(onClick = vm::toggleShuffle, size = 44) {
+                        Icon(AppIcons.Shuffle, S.shuffle, Modifier.size(20.dp), tint = if (s.shuffle) Ink.Text else Ink.TextMuted)
+                    }
+                    RoundControl(onClick = vm::previous, size = 52) {
+                        Icon(AppIcons.Previous, S.previous, Modifier.size(32.dp), tint = Ink.Text)
+                    }
+                    RoundControl(onClick = vm::togglePlay, size = 60) { PlayPauseGlyph(s, 44) }
+                    RoundControl(onClick = vm::next, size = 52) {
+                        Icon(AppIcons.Next, S.next, Modifier.size(32.dp), tint = Ink.Text)
+                    }
+                    RoundControl(onClick = { showQueue = true }, size = 44) {
+                        Icon(AppIcons.Queue, S.queue, Modifier.size(20.dp), tint = Ink.TextSecondary)
+                    }
+                }
+            }
+            return@Box
+        }
+
         // Ambient light: the cover itself, blurred far out, in grey.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             AsyncImage(

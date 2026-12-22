@@ -13,14 +13,17 @@ android {
         applicationId = "dev.echo.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 25
-        versionName = "1.0.24"
+        versionCode = 26
+        versionName = "1.0.25"
     }
 
     buildTypes {
         release {
             // Personal build: signed with the local debug key so it installs without extra setup.
-            isMinifyEnabled = false
+            // Unused code is dropped and the rest is optimized: a quicker start and a smaller file.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
         }
     }

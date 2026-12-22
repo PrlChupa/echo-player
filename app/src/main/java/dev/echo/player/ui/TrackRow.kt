@@ -85,7 +85,7 @@ fun Artwork(url: Any?, size: Dp, modifier: Modifier = Modifier, corner: Dp = 8.d
 
 /** The signature: three bars that move only while sound is actually playing. */
 @Composable
-fun LevelMeter(playing: Boolean, modifier: Modifier = Modifier, color: Color = Ink.Text) {
+fun LevelMeter(playing: Boolean, modifier: Modifier = Modifier, color: Color = Ink.Accent) {
     // The endless animation exists only while playing. Left running on pause it would
     // redraw every frame to draw bars that do not move, and that costs battery.
     if (playing) {
@@ -138,11 +138,11 @@ fun DownloadBadge(entry: DownloadEntry?, size: Dp = 16.dp) {
                 progress = { entry.percent / 100f },
                 modifier = Modifier.size(size),
                 strokeWidth = 2.dp,
-                color = Ink.Text,
+                color = Ink.Accent,
                 trackColor = Ink.SurfaceHighest,
             )
         } else {
-            CircularProgressIndicator(Modifier.size(size), strokeWidth = 2.dp, color = Ink.Text, trackColor = Ink.SurfaceHighest)
+            CircularProgressIndicator(Modifier.size(size), strokeWidth = 2.dp, color = Ink.Accent, trackColor = Ink.SurfaceHighest)
         }
         else -> Unit
     }
@@ -184,9 +184,9 @@ fun TrackRow(
                     Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color.Black.copy(alpha = 0.55f)),
+                        .background(Ink.palette.coverVeil),
                     contentAlignment = Alignment.Center,
-                ) { LevelMeter(playing, color = Color.White) }
+                ) { LevelMeter(playing, color = Ink.palette.onCover) }
             }
         }
         Column(
@@ -201,7 +201,7 @@ fun TrackRow(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
-                color = Ink.Text,
+                color = if (current) Ink.Accent else Ink.Text,
             )
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -304,7 +304,7 @@ fun LargeTitle(text: String, modifier: Modifier = Modifier, trailing: @Composabl
     }
 }
 
-/** Primary (white) and secondary (raised) capsule buttons. */
+/** Primary (the accent: white in the dark theme) and secondary (raised) capsule buttons. */
 @Composable
 fun CapsuleButton(
     text: String,
@@ -321,13 +321,13 @@ fun CapsuleButton(
         modifier
             .tappable(pressed = 0.95f, onClick = { if (enabled) onClick() })
             .clip(RoundedCornerShape(50))
-            .background(if (red) Ink.Error else if (primary) Ink.Text else Ink.SurfaceHigh)
+            .background(if (red) Ink.Error else if (primary) Ink.Accent else Ink.SurfaceHigh)
             .padding(horizontal = 20.dp)
             .height(44.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        val content = if (red) Color.White else if (primary) Ink.Background else Ink.Text
+        val content = if (red) Ink.palette.onDanger else if (primary) Ink.Background else Ink.Text
         if (icon != null) {
             Icon(icon, null, Modifier.size(18.dp), tint = content.copy(alpha = if (enabled) 1f else 0.4f))
             Spacer(Modifier.width(8.dp))

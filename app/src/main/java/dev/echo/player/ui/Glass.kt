@@ -37,7 +37,7 @@ private fun glassStyle(p: Palette) = HazeBlurStyle {
  * the same edge in ink, so white glass on a white page still has an outline.
  */
 private fun rimOf(p: Palette) = if (p.light) {
-    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.22f), Color.Black.copy(alpha = 0.08f)))
+    Brush.verticalGradient(listOf(p.bright.copy(alpha = 0.22f), p.bright.copy(alpha = 0.08f)))
 } else {
     Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.04f)))
 }

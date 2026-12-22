@@ -135,7 +135,7 @@ internal fun SettingRow(text: String, onClick: () -> Unit, detail: String? = nul
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = Ink.TextSecondary)
         if (trailing != null) {
             Spacer(Modifier.width(8.dp))
-            Icon(trailing, null, Modifier.size(20.dp), tint = if (trailing == AppIcons.Check) Ink.Text else Ink.TextMuted)
+            Icon(trailing, null, Modifier.size(20.dp), tint = if (trailing == AppIcons.Check) Ink.Accent else Ink.TextMuted)
         }
     }
     if (divider) HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = Ink.Hairline)
@@ -162,10 +162,13 @@ fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
         SectionTitle(S.theme)
         Segmented(
             options = listOf(S.themeDark, S.themeLight, S.themeSystem),
-            selected = Ink.mode.ordinal,
+            selected = if (Ink.mode in ThemeMode.Coloured) -1 else Ink.mode.ordinal,
             onSelect = { Settings.setTheme(context, ThemeMode.entries[it]) },
             modifier = Modifier.padding(horizontal = ScreenPadding),
+            height = 48.dp,
         )
+        Spacer(Modifier.height(16.dp))
+        ColorThemes(selected = Ink.mode, onSelect = { Settings.setTheme(context, it) })
 
         SectionTitle(S.backdropTitle)
         BackdropRow()

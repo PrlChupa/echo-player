@@ -21,7 +21,7 @@ object Settings {
 
     fun init(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        Ink.mode = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.Dark
+        Ink.mode = ThemeMode.of(prefs.getString("theme", null))
         Lang.current = Language.of(prefs.getString("language", null)) ?: Language.ofSystem()
         BackdropImage.path = prefs.getString("backdrop", null)
         PlayerStyle.look = PlayerLook.of(prefs.getString("playerStyle", null))

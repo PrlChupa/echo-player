@@ -447,7 +447,7 @@ internal fun alongArc(at: Offset, move: Offset): Boolean =
     abs(at.x * move.y - at.y * move.x) >= abs(at.x * move.x + at.y * move.y)
 
 /** The colour of the time already played and of the knob. */
-private val ArcInk get() = Ink.Text
+private val ArcInk get() = Ink.Accent
 
 /**
  * The track's time around the record, with a knob that is dragged along it. The player itself is
@@ -578,7 +578,7 @@ private fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
                     dstSize = IntSize(image.width, image.height),
                     alpha = alpha * appear,
                     // White smoke on black; on the light theme the same smoke as shade.
-                    colorFilter = if (light) SmokeShade else null,
+                    colorFilter = Ink.palette.smoke ?: if (light) SmokeShade else null,
                     filterQuality = FilterQuality.Low,
                 )
             }

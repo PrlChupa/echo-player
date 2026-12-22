@@ -120,7 +120,7 @@ private fun UpdateDetails(status: UpdateStatus, release: Release) {
     Spacer(Modifier.height(16.dp))
     if (downloading != null) {
         Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Ink.SurfaceHighest)) {
-            Box(Modifier.fillMaxWidth(done.coerceIn(0f, 1f)).height(4.dp).background(Ink.Text))
+            Box(Modifier.fillMaxWidth(done.coerceIn(0f, 1f)).height(4.dp).background(Ink.Accent))
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -169,8 +169,8 @@ internal fun UpdateRows() {
             onCheckedChange = null, // the whole row switches it
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Ink.Background,
-                checkedTrackColor = Ink.Text,
-                checkedBorderColor = Ink.Text,
+                checkedTrackColor = Ink.Accent,
+                checkedBorderColor = Ink.Accent,
                 uncheckedThumbColor = Ink.TextMuted,
                 uncheckedTrackColor = Ink.SurfaceHigh,
                 uncheckedBorderColor = Ink.TextMuted,

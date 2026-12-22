@@ -144,7 +144,7 @@ private val ImportError.text: String
 private fun ProgressLine(fraction: Float) {
     val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), Motion.smooth(), label = "import-progress")
     Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Ink.Hairline)) {
-        Box(Modifier.fillMaxWidth(shown).height(4.dp).clip(CircleShape).background(Ink.Text))
+        Box(Modifier.fillMaxWidth(shown).height(4.dp).clip(CircleShape).background(Ink.Accent))
     }
 }
 

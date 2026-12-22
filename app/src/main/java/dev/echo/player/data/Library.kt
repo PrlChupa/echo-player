@@ -14,6 +14,10 @@ import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 import java.util.UUID
 
 /** How a track has gone down with the listener. */
@@ -52,6 +56,18 @@ data class SyncMarks(
     val removedPlaylists: Map<String, Long> = emptyMap(),
 )
 
+/** What one track was to the listener in one month: how long it sounded, how often it was heard out. */
+data class MonthTrack(val track: Track, val heardMs: Long = 0, val plays: Int = 0)
+
+/** A month of listening, by track id. [heardMs] counts every track, the ones no longer kept too. */
+data class MonthStats(
+    val month: YearMonth,
+    val heardMs: Long = 0,
+    val tracks: Map<String, MonthTrack> = emptyMap(),
+    /** The day listening was first counted in this month: the 1st, except when Echo began later. */
+    val since: LocalDate = month.atDay(1),
+)
+
 /** Favorites, playlists and listening history, kept in one JSON file in the app's private storage. */
 class Library(
     private val file: File,
@@ -68,6 +84,10 @@ class Library(
 
     private val _stats = MutableStateFlow<Map<String, PlayStat>>(emptyMap())
     val stats: StateFlow<Map<String, PlayStat>> = _stats.asStateFlow()
+
+    private val _months = MutableStateFlow<List<MonthStats>>(emptyList())
+    /** Listening month by month, the newest first; stays on this device. */
+    val months: StateFlow<List<MonthStats>> = _months.asStateFlow()
 
     private val _playlists = MutableStateFlow<List<Playlist>>(emptyList())
     /** Newest first. Deleted playlists are not here, only in [syncMarks]. */
@@ -204,7 +224,36 @@ class Library(
             _stats.value = if (all.size <= MAX_STATS) all
             else all.values.sortedByDescending { it.lastPlayed }.take(MAX_STATS).associateBy { it.track.id }
         }
+        if (completed) editMonth { m ->
+            val old = m.tracks[track.id] ?: MonthTrack(track)
+            m.copy(tracks = m.tracks + (track.id to old.copy(track = track, plays = old.plays + 1)))
+        }
         save()
+    }
+
+    /** [track] sounded for [ms] more, whether it was heard out or not. */
+    fun recordHeard(track: Track, ms: Long) {
+        if (ms <= 0) return
+        editMonth { m ->
+            val old = m.tracks[track.id] ?: MonthTrack(track)
+            m.copy(heardMs = m.heardMs + ms, tracks = m.tracks + (track.id to old.copy(track = track, heardMs = old.heardMs + ms)))
+        }
+        save()
+    }
+
+    private fun editMonth(edit: (MonthStats) -> MonthStats) = synchronized(lock) {
+        val today = Instant.ofEpochMilli(clock()).atZone(ZoneId.systemDefault()).toLocalDate()
+        val now = YearMonth.from(today)
+        val all = _months.value
+        val current = all.find { it.month == now }
+            // The very first month is counted from today; later ones from their 1st.
+            ?: MonthStats(now, since = if (all.isEmpty()) today else now.atDay(1))
+        var edited = edit(current)
+        if (edited.tracks.size > MAX_MONTH_TRACKS) {
+            val kept = edited.tracks.values.sortedWith(compareByDescending<MonthTrack> { it.plays }.thenByDescending { it.heardMs })
+            edited = edited.copy(tracks = kept.take(MAX_MONTH_TRACKS * 3 / 4).associateBy { it.track.id })
+        }
+        _months.value = (all.filter { it.month != now } + edited).sortedByDescending { it.month }.take(MAX_MONTHS)
     }
 
     /** Favorites, playlists and the times of their changes, as they are now: what a sync sends. */
@@ -244,6 +293,8 @@ class Library(
                     lastPlayed = o.optLong("lastPlayed"),
                 )
             }.associateBy { it.track.id }
+            val months = root.optJSONArray("months") ?: JSONArray()
+            _months.value = List(months.length()) { months.getJSONObject(it).toMonth() }.sortedByDescending { it.month }
         }
     }
 
@@ -288,6 +339,7 @@ class Library(
                     .put("skips", it.skips)
                     .put("lastPlayed", it.lastPlayed)
             }))
+            root.put("months", JSONArray(_months.value.map { it.toJson() }))
         }
         file.absoluteFile.parentFile.mkdirs()
         val tmp = File(file.absoluteFile.parentFile, file.name + ".tmp")
@@ -298,7 +350,32 @@ class Library(
 
     private companion object {
         const val MAX_STATS = 3000
+        /** A year to look back on, and the month going on. */
+        const val MAX_MONTHS = 13
+        const val MAX_MONTH_TRACKS = 1000
     }
+}
+
+private fun MonthStats.toJson(): JSONObject = JSONObject()
+    .put("month", month.toString())
+    .put("heard", heardMs)
+    .put("since", since.toString())
+    .put("tracks", JSONArray(tracks.values.map {
+        JSONObject().put("track", it.track.toJson()).put("heard", it.heardMs).put("plays", it.plays)
+    }))
+
+private fun JSONObject.toMonth(): MonthStats {
+    val month = YearMonth.parse(getString("month"))
+    val list = optJSONArray("tracks") ?: JSONArray()
+    return MonthStats(
+        month = month,
+        heardMs = optLong("heard"),
+        tracks = List(list.length()) { i ->
+            val o = list.getJSONObject(i)
+            MonthTrack(o.getJSONObject("track").toTrack(), o.optLong("heard"), o.optInt("plays"))
+        }.associateBy { it.track.id },
+        since = optString("since").takeIf { it.isNotEmpty() }?.let(LocalDate::parse) ?: month.atDay(1),
+    )
 }
 
 fun Track.toJson(): JSONObject = JSONObject()

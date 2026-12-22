@@ -343,12 +343,15 @@ fun ProfileButton(onClick: () -> Unit) {
 
 /** Your profile: avatar, name, what you listen to, and the account. */
 @Composable
-fun ProfileScreen(onBack: () -> Unit, stats: Map<String, PlayStat>, cloud: CloudSync? = null, login: Login? = null) {
+fun ProfileScreen(onBack: () -> Unit, stats: Map<String, PlayStat>, cloud: CloudSync? = null, login: Login? = null, onRecap: () -> Unit = {}) {
     Page(title = S.profile, back = S.listen, onBack = onBack) {
         Identity()
 
         SectionTitle(S.profileYourMusic)
         YourMusic(stats)
+        Spacer(Modifier.height(12.dp))
+        Group { SettingRow(S.recap, onClick = onRecap, divider = false) }
+        Note(S.recapHint)
 
         if (cloud != null && login != null) {
             SectionTitle(S.account)

@@ -2,6 +2,7 @@ package dev.echo.player.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -36,6 +37,7 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var crossfader: Crossfader
     private lateinit var prefetch: Prefetch
+    private lateinit var heard: HeardMeter
     // Each player's levels tap, so only the track the session shows drives the wave card's bars.
     private val sinks = HashMap<ExoPlayer, LevelsAudioSink>()
 
@@ -104,7 +106,8 @@ class PlaybackService : MediaSessionService() {
         val taste = TasteListener(app)
         val wave = WaveExtender(app)
         prefetch = Prefetch(app, scope) { active }
-        val listeners = listOf(JournalListener, RecoveryListener { active }, taste, wave, prefetch, SleepListener(app, taste))
+        heard = HeardMeter(SystemClock::elapsedRealtime) { track, ms -> app.library.recordHeard(track, ms) }
+        val listeners = listOf(JournalListener, RecoveryListener { active }, taste, wave, prefetch, SleepListener(app, taste), HeardListener(scope, { active }, heard))
         listeners.forEach(player::addListener)
 
         crossfader = Crossfader(
@@ -179,6 +182,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         Journal.log("сервис: уничтожен")
+        heard.flush()
         // Listens recorded in the last moments are still waiting for the debounced save.
         (application as EchoApp).library.flush()
         // No player, nothing to stop.

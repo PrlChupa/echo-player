@@ -145,7 +145,7 @@ object EsStrings : Strings() {
     override val lyricsLoading = "Cargando la letra…"
     override val lyricsNotFound = "No se encontró la letra"
     override val lyricsInstrumental = "Instrumental"
-    override val lyricsSource = "Letra: LRCLIB"
+    override val lyricsSource = "Letra: LRCLIB, NetEase"
     // region import
     override val importFromLink = "Importar desde enlace"
     override val importTitle = "Importar playlist"
@@ -210,4 +210,29 @@ object EsStrings : Strings() {
     override val autoUpdates = "Buscar actualizaciones automáticamente"
     override val autoUpdatesHint = "Echo pregunta a GitHub de vez en cuando por una versión nueva. No se envía nada más"
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "Aspecto del reproductor"
+    override val playerStyleHint = "Cómo se ve el reproductor a pantalla completa"
+    override val playerClassic = "Portada"
+    override val playerVinyl = "Vinilo"
+    override val sleepTimer = "Temporizador"
+    override val sleepEndOfTrack = "Al final de la canción"
+    override val sleepOff = "Apagar el temporizador"
+    override val goToArtist = "Ir al artista"
+    override val artistPopular = "Populares"
+    override val artistAlbums = "Álbumes"
+    override val artistSingles = "Sencillos"
+    override val artistNotFound = "No se encontró a este artista"
+    override val artistSearching = "Buscando las canciones…"
+    override val recap = "Resumen del mes"
+    override val recapHint = "Cuánto escuchas y a quién más"
+    override val recapEmpty = "Escucha algo y tu mes aparecerá aquí"
+    override val recapTopArtists = "Artistas más escuchados"
+    override val recapTopSongs = "Canciones del mes"
+    override val recapNow = "El mes aún no termina"
+    override fun sleepMinutes(n: Int) = "$n min"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "$h h $m min" else "$m min"
+    override fun recapSince(date: String) = "Contado desde el $date"
+    // endregion player looks
 }

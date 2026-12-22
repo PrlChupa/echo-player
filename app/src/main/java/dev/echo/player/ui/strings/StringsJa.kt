@@ -145,7 +145,7 @@ object JaStrings : Strings() {
     override val lyricsLoading = "歌詞を読み込み中…"
     override val lyricsNotFound = "歌詞が見つかりません"
     override val lyricsInstrumental = "インストゥルメンタル"
-    override val lyricsSource = "歌詞：LRCLIB"
+    override val lyricsSource = "歌詞：LRCLIB, NetEase"
     // region import
     override val importFromLink = "リンクからインポート"
     override val importTitle = "プレイリストをインポート"
@@ -210,4 +210,29 @@ object JaStrings : Strings() {
     override val autoUpdates = "自動でアップデートを確認"
     override val autoUpdatesHint = "Echo はときどき GitHub に新しいバージョンを問い合わせます。それ以外は何も送信しません"
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "プレーヤーの見た目"
+    override val playerStyleHint = "全画面プレーヤーの表示"
+    override val playerClassic = "ジャケット"
+    override val playerVinyl = "レコード"
+    override val sleepTimer = "スリープタイマー"
+    override val sleepEndOfTrack = "曲の終わりで停止"
+    override val sleepOff = "タイマーをオフ"
+    override val goToArtist = "アーティストを見る"
+    override val artistPopular = "人気の曲"
+    override val artistAlbums = "アルバム"
+    override val artistSingles = "シングル"
+    override val artistNotFound = "このアーティストは見つかりませんでした"
+    override val artistSearching = "曲を探しています…"
+    override val recap = "今月のまとめ"
+    override val recapHint = "聴いた時間とよく聴いたアーティスト"
+    override val recapEmpty = "何か聴くと、ここに今月のまとめが表示されます"
+    override val recapTopArtists = "よく聴いたアーティスト"
+    override val recapTopSongs = "今月の曲"
+    override val recapNow = "今月はまだ続きます"
+    override fun sleepMinutes(n: Int) = "${n}分"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "${h}時間${m}分" else "${m}分"
+    override fun recapSince(date: String) = "${date}から集計"
+    // endregion player looks
 }

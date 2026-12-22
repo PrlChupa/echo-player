@@ -145,7 +145,7 @@ object EnStrings : Strings() {
     override val lyricsLoading = "Loading lyrics…"
     override val lyricsNotFound = "No lyrics found"
     override val lyricsInstrumental = "Instrumental"
-    override val lyricsSource = "Lyrics: LRCLIB"
+    override val lyricsSource = "Lyrics: LRCLIB, NetEase"
     // region import
     override val importFromLink = "Import from link"
     override val importTitle = "Import playlist"
@@ -210,4 +210,29 @@ object EnStrings : Strings() {
     override val autoUpdates = "Check for updates automatically"
     override val autoUpdatesHint = "Echo asks GitHub for a new version now and then. Nothing else is sent"
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "Player look"
+    override val playerStyleHint = "How the full-screen player looks"
+    override val playerClassic = "Cover"
+    override val playerVinyl = "Vinyl"
+    override val sleepTimer = "Sleep timer"
+    override val sleepEndOfTrack = "At the end of the track"
+    override val sleepOff = "Turn the timer off"
+    override val goToArtist = "Go to artist"
+    override val artistPopular = "Popular"
+    override val artistAlbums = "Albums"
+    override val artistSingles = "Singles"
+    override val artistNotFound = "Couldn’t find this artist"
+    override val artistSearching = "Finding the songs…"
+    override val recap = "Month in review"
+    override val recapHint = "How much you listen, and to whom"
+    override val recapEmpty = "Listen to something and your month will show up here"
+    override val recapTopArtists = "Most played artists"
+    override val recapTopSongs = "Songs of the month"
+    override val recapNow = "The month is still going"
+    override fun sleepMinutes(n: Int) = "$n min"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "$h h $m min" else "$m min"
+    override fun recapSince(date: String) = "Counted since $date"
+    // endregion player looks
 }

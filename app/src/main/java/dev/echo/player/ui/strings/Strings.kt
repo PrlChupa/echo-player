@@ -220,4 +220,32 @@ abstract class Strings {
     abstract val autoUpdates: String
     abstract val autoUpdatesHint: String
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    abstract val playerStyle: String
+    abstract val playerStyleHint: String
+    abstract val playerClassic: String
+    abstract val playerVinyl: String
+    abstract val sleepTimer: String
+    abstract val sleepEndOfTrack: String
+    abstract val sleepOff: String
+    abstract val goToArtist: String
+    abstract val artistPopular: String
+    abstract val artistAlbums: String
+    abstract val artistSingles: String
+    abstract val artistNotFound: String
+    abstract val artistSearching: String
+    abstract val recap: String
+    abstract val recapHint: String
+    abstract val recapEmpty: String
+    abstract val recapTopArtists: String
+    abstract val recapTopSongs: String
+    abstract val recapNow: String
+    /** "15 мин": a choice of the sleep timer. */
+    abstract fun sleepMinutes(n: Int): String
+    /** "12 ч 34 мин": time listened. */
+    abstract fun hoursMinutes(h: Long, m: Long): String
+    /** Under a month that began before Echo counted: "Считаю с 22.12". */
+    abstract fun recapSince(date: String): String
+    // endregion player looks
 }

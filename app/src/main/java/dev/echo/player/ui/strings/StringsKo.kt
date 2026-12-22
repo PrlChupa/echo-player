@@ -145,7 +145,7 @@ object KoStrings : Strings() {
     override val lyricsLoading = "가사 불러오는 중…"
     override val lyricsNotFound = "가사를 찾을 수 없습니다"
     override val lyricsInstrumental = "연주곡"
-    override val lyricsSource = "가사: LRCLIB"
+    override val lyricsSource = "가사: LRCLIB, NetEase"
     // region import
     override val importFromLink = "링크로 가져오기"
     override val importTitle = "플레이리스트 가져오기"
@@ -210,4 +210,29 @@ object KoStrings : Strings() {
     override val autoUpdates = "자동으로 업데이트 확인"
     override val autoUpdatesHint = "Echo는 가끔 GitHub에 새 버전을 확인해요. 그 외에는 아무것도 보내지 않아요"
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "플레이어 모양"
+    override val playerStyleHint = "전체 화면 플레이어의 모습"
+    override val playerClassic = "커버"
+    override val playerVinyl = "바이닐"
+    override val sleepTimer = "취침 타이머"
+    override val sleepEndOfTrack = "곡이 끝나면"
+    override val sleepOff = "타이머 끄기"
+    override val goToArtist = "아티스트로 이동"
+    override val artistPopular = "인기곡"
+    override val artistAlbums = "앨범"
+    override val artistSingles = "싱글"
+    override val artistNotFound = "이 아티스트를 찾지 못했어요"
+    override val artistSearching = "곡을 찾는 중…"
+    override val recap = "이달의 기록"
+    override val recapHint = "얼마나, 누구를 가장 많이 듣는지"
+    override val recapEmpty = "음악을 들으면 여기에 이달의 기록이 나타나요"
+    override val recapTopArtists = "가장 많이 들은 아티스트"
+    override val recapTopSongs = "이달의 노래"
+    override val recapNow = "이번 달은 아직 진행 중이에요"
+    override fun sleepMinutes(n: Int) = "${n}분"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "${h}시간 ${m}분" else "${m}분"
+    override fun recapSince(date: String) = "${date}부터 집계"
+    // endregion player looks
 }

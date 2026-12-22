@@ -152,7 +152,7 @@ object PlStrings : Strings() {
     override val lyricsLoading = "Wczytuję tekst…"
     override val lyricsNotFound = "Nie znaleziono tekstu"
     override val lyricsInstrumental = "Instrumentalny"
-    override val lyricsSource = "Tekst: LRCLIB"
+    override val lyricsSource = "Tekst: LRCLIB, NetEase"
     // region import
     override val importFromLink = "Importuj z linku"
     override val importTitle = "Import playlisty"
@@ -221,4 +221,29 @@ object PlStrings : Strings() {
     override val autoUpdates = "Sprawdzaj aktualizacje automatycznie"
     override val autoUpdatesHint = "Echo co jakiś czas pyta GitHub o nową wersję. Nic więcej nie jest wysyłane"
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "Wygląd odtwarzacza"
+    override val playerStyleHint = "Jak wygląda odtwarzacz na pełnym ekranie"
+    override val playerClassic = "Okładka"
+    override val playerVinyl = "Winyl"
+    override val sleepTimer = "Wyłącznik czasowy"
+    override val sleepEndOfTrack = "Na końcu utworu"
+    override val sleepOff = "Wyłącz odliczanie"
+    override val goToArtist = "Do wykonawcy"
+    override val artistPopular = "Popularne"
+    override val artistAlbums = "Albumy"
+    override val artistSingles = "Single"
+    override val artistNotFound = "Nie udało się znaleźć tego wykonawcy"
+    override val artistSearching = "Szukam piosenek…"
+    override val recap = "Podsumowanie miesiąca"
+    override val recapHint = "Ile słuchasz i kogo najczęściej"
+    override val recapEmpty = "Posłuchaj czegoś, a tu pojawi się twój miesiąc"
+    override val recapTopArtists = "Najczęściej słuchani"
+    override val recapTopSongs = "Piosenki miesiąca"
+    override val recapNow = "Miesiąc jeszcze trwa"
+    override fun sleepMinutes(n: Int) = "$n min"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "$h godz. $m min" else "$m min"
+    override fun recapSince(date: String) = "Liczone od $date"
+    // endregion player looks
 }

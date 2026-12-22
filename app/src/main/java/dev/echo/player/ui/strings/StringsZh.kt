@@ -145,7 +145,7 @@ object ZhStrings : Strings() {
     override val lyricsLoading = "正在加载歌词…"
     override val lyricsNotFound = "未找到歌词"
     override val lyricsInstrumental = "纯音乐"
-    override val lyricsSource = "歌词：LRCLIB"
+    override val lyricsSource = "歌词：LRCLIB, NetEase"
     // region import
     override val importFromLink = "通过链接导入"
     override val importTitle = "导入歌单"
@@ -210,4 +210,29 @@ object ZhStrings : Strings() {
     override val autoUpdates = "自动检查更新"
     override val autoUpdatesHint = "Echo 会不时向 GitHub 查询新版本。不会发送其他任何内容"
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "播放器外观"
+    override val playerStyleHint = "全屏播放器的样子"
+    override val playerClassic = "封面"
+    override val playerVinyl = "黑胶"
+    override val sleepTimer = "睡眠定时"
+    override val sleepEndOfTrack = "播完这首后"
+    override val sleepOff = "关闭定时"
+    override val goToArtist = "查看歌手"
+    override val artistPopular = "热门歌曲"
+    override val artistAlbums = "专辑"
+    override val artistSingles = "单曲"
+    override val artistNotFound = "没有找到这位歌手"
+    override val artistSearching = "正在查找歌曲…"
+    override val recap = "本月回顾"
+    override val recapHint = "听了多久，最常听谁"
+    override val recapEmpty = "听点什么，这里就会出现你的本月回顾"
+    override val recapTopArtists = "最常听的歌手"
+    override val recapTopSongs = "本月歌曲"
+    override val recapNow = "本月还没结束"
+    override fun sleepMinutes(n: Int) = "$n 分钟"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "$h 小时 $m 分钟" else "$m 分钟"
+    override fun recapSince(date: String) = "从 $date 开始统计"
+    // endregion player looks
 }

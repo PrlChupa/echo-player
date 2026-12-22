@@ -145,7 +145,7 @@ object FrStrings : Strings() {
     override val lyricsLoading = "Chargement des paroles…"
     override val lyricsNotFound = "Paroles introuvables"
     override val lyricsInstrumental = "Instrumental"
-    override val lyricsSource = "Paroles : LRCLIB"
+    override val lyricsSource = "Paroles : LRCLIB, NetEase"
     // region import
     override val importFromLink = "Importer depuis un lien"
     override val importTitle = "Importer une playlist"
@@ -210,4 +210,29 @@ object FrStrings : Strings() {
     override val autoUpdates = "Rechercher les mises à jour automatiquement"
     override val autoUpdatesHint = "Echo demande de temps en temps à GitHub s’il y a une nouvelle version. Rien d’autre n’est envoyé"
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "Style du lecteur"
+    override val playerStyleHint = "L’apparence du lecteur plein écran"
+    override val playerClassic = "Pochette"
+    override val playerVinyl = "Vinyle"
+    override val sleepTimer = "Minuteur de veille"
+    override val sleepEndOfTrack = "À la fin du titre"
+    override val sleepOff = "Désactiver le minuteur"
+    override val goToArtist = "Voir l’artiste"
+    override val artistPopular = "Populaires"
+    override val artistAlbums = "Albums"
+    override val artistSingles = "Singles"
+    override val artistNotFound = "Artiste introuvable"
+    override val artistSearching = "Recherche des titres…"
+    override val recap = "Bilan du mois"
+    override val recapHint = "Combien tu écoutes, et qui le plus"
+    override val recapEmpty = "Écoute quelque chose et ton mois apparaîtra ici"
+    override val recapTopArtists = "Artistes les plus écoutés"
+    override val recapTopSongs = "Titres du mois"
+    override val recapNow = "Le mois n’est pas fini"
+    override fun sleepMinutes(n: Int) = "$n min"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "$h h $m min" else "$m min"
+    override fun recapSince(date: String) = "Compté depuis le $date"
+    // endregion player looks
 }

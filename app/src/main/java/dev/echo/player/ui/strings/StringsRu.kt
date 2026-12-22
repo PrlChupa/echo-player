@@ -153,7 +153,7 @@ object RuStrings : Strings() {
     override val lyricsLoading = "Загружаю текст…"
     override val lyricsNotFound = "Текст не найден"
     override val lyricsInstrumental = "Инструментал"
-    override val lyricsSource = "Текст: LRCLIB"
+    override val lyricsSource = "Текст: LRCLIB, NetEase"
     // region import
     override val importFromLink = "Импорт по ссылке"
     override val importTitle = "Импорт плейлиста"
@@ -223,4 +223,29 @@ object RuStrings : Strings() {
     override val autoUpdates = "Проверять обновления автоматически"
     override val autoUpdatesHint = "Echo иногда спрашивает GitHub о новой версии. Больше ничего не отправляется"
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "Вид плеера"
+    override val playerStyleHint = "Как выглядит плеер на весь экран"
+    override val playerClassic = "Обложка"
+    override val playerVinyl = "Винил"
+    override val sleepTimer = "Таймер сна"
+    override val sleepEndOfTrack = "В конце трека"
+    override val sleepOff = "Выключить таймер"
+    override val goToArtist = "К исполнителю"
+    override val artistPopular = "Популярное"
+    override val artistAlbums = "Альбомы"
+    override val artistSingles = "Синглы"
+    override val artistNotFound = "Не получилось найти этого исполнителя"
+    override val artistSearching = "Ищу песни…"
+    override val recap = "Итоги месяца"
+    override val recapHint = "Сколько ты слушаешь и кого чаще всего"
+    override val recapEmpty = "Здесь появятся итоги, когда ты что-нибудь послушаешь"
+    override val recapTopArtists = "Чаще всего в наушниках"
+    override val recapTopSongs = "Песни месяца"
+    override val recapNow = "Месяц ещё идёт"
+    override fun sleepMinutes(n: Int) = "$n мин"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "$h ч $m мин" else "$m мин"
+    override fun recapSince(date: String) = "Считаю с $date"
+    // endregion player looks
 }

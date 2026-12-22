@@ -145,7 +145,7 @@ object DeStrings : Strings() {
     override val lyricsLoading = "Songtext wird geladen…"
     override val lyricsNotFound = "Kein Songtext gefunden"
     override val lyricsInstrumental = "Instrumental"
-    override val lyricsSource = "Songtext: LRCLIB"
+    override val lyricsSource = "Songtext: LRCLIB, NetEase"
     // region import
     override val importFromLink = "Per Link importieren"
     override val importTitle = "Playlist importieren"
@@ -210,4 +210,29 @@ object DeStrings : Strings() {
     override val autoUpdates = "Automatisch nach Updates suchen"
     override val autoUpdatesHint = "Echo fragt ab und zu bei GitHub nach einer neuen Version. Sonst wird nichts gesendet"
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "Player-Ansicht"
+    override val playerStyleHint = "So sieht der Player im Vollbild aus"
+    override val playerClassic = "Cover"
+    override val playerVinyl = "Vinyl"
+    override val sleepTimer = "Sleep-Timer"
+    override val sleepEndOfTrack = "Am Ende des Titels"
+    override val sleepOff = "Timer ausschalten"
+    override val goToArtist = "Zum Künstler"
+    override val artistPopular = "Beliebt"
+    override val artistAlbums = "Alben"
+    override val artistSingles = "Singles"
+    override val artistNotFound = "Dieser Künstler wurde nicht gefunden"
+    override val artistSearching = "Songs werden gesucht…"
+    override val recap = "Monatsrückblick"
+    override val recapHint = "Wie viel du hörst und wen am meisten"
+    override val recapEmpty = "Hör etwas, dann erscheint hier dein Monat"
+    override val recapTopArtists = "Meistgehörte Künstler"
+    override val recapTopSongs = "Songs des Monats"
+    override val recapNow = "Der Monat läuft noch"
+    override fun sleepMinutes(n: Int) = "$n Min."
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "$h Std. $m Min." else "$m Min."
+    override fun recapSince(date: String) = "Gezählt seit $date"
+    // endregion player looks
 }

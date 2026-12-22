@@ -145,7 +145,7 @@ object TrStrings : Strings() {
     override val lyricsLoading = "Şarkı sözleri yükleniyor…"
     override val lyricsNotFound = "Şarkı sözü bulunamadı"
     override val lyricsInstrumental = "Enstrümantal"
-    override val lyricsSource = "Sözler: LRCLIB"
+    override val lyricsSource = "Sözler: LRCLIB, NetEase"
     // region import
     override val importFromLink = "Bağlantıdan içe aktar"
     override val importTitle = "Çalma listesini içe aktar"
@@ -210,4 +210,29 @@ object TrStrings : Strings() {
     override val autoUpdates = "Güncellemeleri otomatik denetle"
     override val autoUpdatesHint = "Echo ara sıra GitHub’a yeni sürüm olup olmadığını sorar. Başka hiçbir şey gönderilmez"
     // endregion updates
+
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "Oynatıcı görünümü"
+    override val playerStyleHint = "Tam ekran oynatıcının görünümü"
+    override val playerClassic = "Kapak"
+    override val playerVinyl = "Plak"
+    override val sleepTimer = "Uyku zamanlayıcısı"
+    override val sleepEndOfTrack = "Parça bitince"
+    override val sleepOff = "Zamanlayıcıyı kapat"
+    override val goToArtist = "Sanatçıya git"
+    override val artistPopular = "Popüler"
+    override val artistAlbums = "Albümler"
+    override val artistSingles = "Single’lar"
+    override val artistNotFound = "Bu sanatçı bulunamadı"
+    override val artistSearching = "Şarkılar aranıyor…"
+    override val recap = "Ayın özeti"
+    override val recapHint = "Ne kadar ve en çok kimi dinlediğin"
+    override val recapEmpty = "Bir şeyler dinle, ayın burada görünsün"
+    override val recapTopArtists = "En çok dinlediklerin"
+    override val recapTopSongs = "Ayın şarkıları"
+    override val recapNow = "Ay henüz bitmedi"
+    override fun sleepMinutes(n: Int) = "$n dk"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "$h sa $m dk" else "$m dk"
+    override fun recapSince(date: String) = "$date tarihinden beri"
+    // endregion player looks
 }

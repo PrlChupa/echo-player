@@ -263,6 +263,7 @@ private fun AppRoot(
     var trail by rememberSaveable(stateSaver = Trail.Saver) { mutableStateOf(Trail()) }
     val importStep by imports.importer.step.collectAsStateWithLifecycle()
 
+    var page by rememberSaveable { mutableStateOf<Page?>(null) }
     val actions = remember {
         TrackActions(
             playNext = { player.playNext(it); say(S.willPlayNext) },
@@ -276,7 +277,8 @@ private fun AppRoot(
             download = { collection.download(it); say(S.downloading) },
             removeDownload = { collection.removeDownload(it.id); say(S.downloadRemoved) },
             startWave = { player.startWaveFrom(it, onEmpty = say); say(S.trackWave(it.title)) },
-            goToArtist = { sheet.close(); trail = trail.artist(artistToOpen(it)) },
+            // The recap's rows have this menu too, and its page would cover the artist's.
+            goToArtist = { sheet.close(); page = null; trail = trail.artist(artistToOpen(it)) },
         )
     }
     val playlistActions = remember {
@@ -303,7 +305,6 @@ private fun AppRoot(
     val app = context.applicationContext as EchoApp
     var exitReport by remember { mutableStateOf(ExitReport.consume(context)) }
     // Pages pushed over everything: your profile, settings, and the problem report reached from there.
-    var page by rememberSaveable { mutableStateOf<Page?>(null) }
     var reportCrash by rememberSaveable { mutableStateOf<String?>(null) }
     var intro by rememberSaveable { mutableStateOf(true) }
     AskToRunUnrestricted(playing = ps.isPlaying)
@@ -544,7 +545,7 @@ private fun AppRoot(
                             onBack = { page = Page.Profile },
                             onPlay = { tracks, i -> player.playAll(tracks, i) },
                             // The artist's page lies over the tabs, under this one.
-                            onArtist = { page = null; trail = trail.artist(it) },
+                            onArtist = { page = null; trail = trail.artist(artistToOpen(Track("", "", it, 0, null))) },
                         )
                         Page.Settings -> SettingsScreen(
                             onBack = { page = null },

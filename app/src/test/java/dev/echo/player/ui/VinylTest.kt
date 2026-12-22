@@ -9,21 +9,21 @@ import org.junit.Test
 
 class VinylTest {
     @Test
-    fun `the record is the look until another one is picked`() {
+    fun theRecordIsTheLookUntilAnotherOneIsPicked() {
         assertEquals(PlayerLook.Vinyl, PlayerLook.of(null))
         assertEquals(PlayerLook.Vinyl, PlayerLook.of("Poster"))
         assertEquals(PlayerLook.Classic, PlayerLook.of(PlayerLook.Classic.name))
     }
 
     @Test
-    fun `the arc's angle and progress undo each other`() {
+    fun theArcsAngleAndProgressUndoEachOther() {
         for (half in listOf(ARC_HALF_DEG, PORTRAIT_ARC_HALF_DEG)) {
             for (p in listOf(0f, 0.25f, 0.5f, 1f)) assertEquals(p, arcProgress(arcDegrees(p, half), half), 0.001f)
         }
     }
 
     @Test
-    fun `beside the record time goes up, under it from left to right`() {
+    fun besideTheRecordTimeGoesUpUnderItFromLeftToRight() {
         val beside = ArcPlace(0.dp, 0.dp, 100.dp, middle = 0f, half = ARC_HALF_DEG)
         assertTrue(arcProgress(beside.degrees(80f, 50f)) < arcProgress(beside.degrees(80f, -50f)))
         val under = ArcPlace(0.dp, 0.dp, 100.dp, middle = 90f, half = PORTRAIT_ARC_HALF_DEG)
@@ -35,7 +35,7 @@ class VinylTest {
     }
 
     @Test
-    fun `a pull across the arc is left to the player`() {
+    fun aPullAcrossTheArcIsLeftToThePlayer() {
         val bottom = Offset(0f, 100f)
         assertTrue(alongArc(bottom, Offset(20f, 5f)))
         assertFalse(alongArc(bottom, Offset(5f, 20f)))
@@ -43,7 +43,7 @@ class VinylTest {
     }
 
     @Test
-    fun `the record leaves room for the words and the buttons on any phone`() {
+    fun theRecordLeavesRoomForTheWordsAndTheButtonsOnAnyPhone() {
         // Width, height, status bar, navigation bar.
         val phones = listOf(
             listOf(360, 640, 24, 48), listOf(360, 640, 24, 24), listOf(360, 800, 32, 24),
@@ -66,7 +66,7 @@ class VinylTest {
     }
 
     @Test
-    fun `fast screens draw the record evenly and at most 72 times a second`() {
+    fun fastScreensDrawTheRecordEvenlyAndAtMost72TimesASecond() {
         fun drawn(hz: Int): Int {
             var last = 0L
             var n = 0
@@ -83,7 +83,7 @@ class VinylTest {
     }
 
     @Test
-    fun `the record speeds up, coasts after pause and stops`() {
+    fun theRecordSpeedsUpCoastsAfterPauseAndStops() {
         val spin = Spin()
         repeat(180) { spin.step(1 / 60f, turning = true) }
         assertEquals(24f, spin.speed, 0.5f)

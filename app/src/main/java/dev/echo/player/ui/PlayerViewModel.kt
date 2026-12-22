@@ -15,6 +15,7 @@ import dev.echo.player.Settings
 import dev.echo.player.data.LyricsState
 import dev.echo.player.data.Track
 import dev.echo.player.data.WaveQueue
+import dev.echo.player.playback.LyricsBySound
 import dev.echo.player.playback.Media
 import dev.echo.player.playback.PlaybackService
 import dev.echo.player.playback.RepeatChoice
@@ -62,7 +63,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     /** The words of the tracks played this session, by track id; filled in the background. */
     val lyrics: StateFlow<Map<String, LyricsState>> get() = echo.lyrics.states
 
-    /** Looks [track]'s words up (disk, then LRCLIB) unless they're known or on their way. */
+    /** Looks [track]'s words up (disk, then the network) unless they're known or on their way. */
     fun requestLyrics(track: Track) = echo.lyrics.request(track)
 
     /** Grows with every queue put on: who adds to one later can tell that it was replaced. */
@@ -92,6 +93,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                     now?.let { echo.lyrics.request(Media.track(it)) }
                     next?.let { echo.lyrics.request(Media.track(it)) }
                 }
+        }
+        // Words of a sped up or slowed track are then compared with the original by sound.
+        viewModelScope.launch {
+            LyricsBySound.follow(echo, _state.map { it.current }, { controller }, { LyricsView.shown })
         }
         viewModelScope.launch {
             echo.wave.active.collect { active -> _state.update { it.copy(waveActive = active) } }

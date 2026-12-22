@@ -11,9 +11,6 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import dev.echo.player.data.Artists
 import dev.echo.player.data.Catalog
 import dev.echo.player.data.Library
-import dev.echo.player.data.LrcLib
-import dev.echo.player.data.LyricsCache
-import dev.echo.player.data.LyricsStore
 import dev.echo.player.data.MatchCache
 import dev.echo.player.data.MixStore
 import dev.echo.player.data.OkHttpDownloader
@@ -22,6 +19,7 @@ import dev.echo.player.data.Wave
 import dev.echo.player.data.YouTube
 import dev.echo.player.playback.ChunkedDataSource
 import dev.echo.player.playback.Downloads
+import dev.echo.player.playback.LyricsBySound
 import dev.echo.player.playback.Media
 import dev.echo.player.sync.CloudSync
 import dev.echo.player.ui.DeviceProfile
@@ -85,8 +83,8 @@ class EchoApp : Application() {
     val mixes by lazy { MixStore(File(filesDir, "mixes.json"), library) }
     val downloads by lazy { Downloads(this, streamSource) }
 
-    /** Song words from LRCLIB, remembered on disk beside the cached audio (the system may clear both). */
-    val lyrics by lazy { LyricsStore(LyricsCache(File(cacheDir, "lyrics")), LrcLib.over(http)::lyrics) }
+    /** Song words, remembered on disk beside the cached audio (the system may clear both). */
+    val lyrics by lazy { LyricsBySound.store(this) }
 
     /** Lives as long as the process: sync keeps going whether the screen is open or not. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

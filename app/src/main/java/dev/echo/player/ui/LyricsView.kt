@@ -106,17 +106,22 @@ private fun rememberLyricIndex(lines: List<LyricLine>, s: PlayerUiState): Int {
 fun LyricsPanel(track: Track, s: PlayerUiState, vm: PlayerViewModel, modifier: Modifier = Modifier) {
     val lyrics = lyricsOf(track, vm)
     AnimatedContent(
-        targetState = track.id to lyrics.phase(),
+        targetState = track.id to lyrics,
+        // Each side of the fade keeps its own words: they lose or gain their times while shown
+        // (a sped up track being compared by sound), and the old ones mustn't turn into a note.
+        contentKey = { (id, state) -> id to state.phase() },
         transitionSpec = { fadeIn(Motion.smooth()) togetherWith fadeOut(Motion.quick()) },
         contentAlignment = Alignment.CenterStart,
         label = "lyrics",
         modifier = modifier,
-    ) { (_, phase) ->
-        val ready = (lyrics as? LyricsState.Ready)?.lyrics
+    ) { (_, state) ->
+        val phase = state.phase()
+        val ready = (state as? LyricsState.Ready)?.lyrics
         when {
             phase == Phase.Synced && ready is Lyrics.Synced -> LyricsList(ready.lines, synced = true, s, vm)
+            // Nothing lit and nothing to tap: they only scroll by hand.
             phase == Phase.Plain && ready is Lyrics.Plain ->
-                LyricsList(ready.lines.map { LyricLine(-1, it) }, synced = false, s, vm)
+                LyricsList(remember(ready) { ready.lines.map { LyricLine(-1, it) } }, synced = false, s, vm)
             else -> LyricsNote(
                 when (phase) {
                     Phase.Loading -> S.lyricsLoading

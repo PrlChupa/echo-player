@@ -4,6 +4,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import okhttp3.HttpUrl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -176,8 +178,56 @@ class LyricsTest {
         val chosen = LyricsMatch.best(listOf(studio), LyricsQuery("Midnight City", "M83"), 300)!!
         assertNull(chosen.syncedLyrics)
         assertEquals("words", chosen.plainLyrics)
-        // Without plain words there's nothing to fall back on.
-        assertNull(LyricsMatch.best(listOf(rec("Midnight City", "M83", 243.0, plain = false)), LyricsQuery("Midnight City", "M83"), 300))
+        // Only timed words known: they are shown without their times.
+        val timedOnly = rec("Midnight City", "M83", 243.0, plain = false)
+        val words = LyricsMatch.best(listOf(timedOnly), LyricsQuery("Midnight City", "M83"), 300)!!
+        assertNull(words.syncedLyrics)
+        assertTrue(words.hasWords)
+        // Slowed down by the title's own word: the times stretch with the song.
+        val slowed = LyricsMatch.best(listOf(timedOnly), LyricsQuery("Midnight City", "M83"), 300, retimed = true)!!
+        val before = Lrc.parse(timedOnly.syncedLyrics!!).last().timeMs
+        assertEquals(before * 300 / 243.0, Lrc.parse(slowed.syncedLyrics!!).last().timeMs.toDouble(), 2.0)
+    }
+
+    /** What people upload under: the artist inside the title, around a bar, in another alphabet. */
+    @Test
+    fun readsTitlesOfOtherPeoplesUploads() {
+        fun finds(title: String, channel: String, record: LrcRecord, sec: Long = 0) =
+            LyricsQuery.readings(title, channel).any { LyricsMatch.best(listOf(record), it, sec) != null }
+        val house = rec("I Really Want to Stay at Your House", "Rosa Walton", 247.0)
+        assertTrue(finds("Cyberpunk: Edgerunners | I Really Want to Stay At Your House by Rosa Walton", "Netflix Anime", house))
+        assertTrue(finds("Rosa Walton - I Really Want to Stay at Your House (Lyrics)", "Some Channel", house))
+        val cuts = rec("порезы на руках", "FORTUNA 812 ☆", 143.0)
+        assertTrue(finds("порезы на руках", "Фортуна 812", cuts))
+        assertTrue(finds("порезы на руках - fortuna 812 (slowed + reverb)", "music", cuts))
+        assertTrue(finds("порезы на руках (prod. maniken05) speed up ver. ☆", "фортуна⋆812, elox1m", cuts, 119))
+        assertFalse(finds("порезы", "Король и Шут", cuts))
+        // Nobody named: a long title and the same length are enough, a short one isn't.
+        assertNotNull(LyricsMatch.byLength(listOf(cuts), listOf("Порезы на руках"), 144))
+        assertNull(LyricsMatch.byLength(listOf(cuts), listOf("Порезы на руках"), 160))
+        assertNull(LyricsMatch.byLength(listOf(rec("Порезы", "x", 143.0)), listOf("Порезы"), 143))
+    }
+
+    @Test
+    fun secondSourceAnswersWhenTheFirstHasNoTimes() {
+        val track = Track("x", "t", "a", 100, null)
+        val synced = Lyrics.Synced(listOf(LyricLine(0, "a")))
+        val plain = Lyrics.Plain(listOf("a"))
+        assertEquals(synced, lyricsFrom({ plain }, { synced })(track))
+        assertEquals(plain, lyricsFrom({ plain }, { throw IOException() })(track))
+        assertEquals(synced, lyricsFrom({ throw IOException() }, { synced })(track))
+        assertEquals(Lyrics.None, lyricsFrom({ Lyrics.None }, { throw IOException() })(track))
+        assertTrue(runCatching { lyricsFrom({ throw IOException() }, { Lyrics.None })(track) }.isFailure)
+    }
+
+    @Test
+    fun netEaseWordsComeWithoutCredits() {
+        val lib = NetEase({ url ->
+            if ("search" in url.encodedPath) """{"result":{"songs":[{"id":7,"name":"Кто я","artists":[{"name":"9mice"}],"duration":150000}]}}"""
+            else """{"lrc":{"lyric":"[00:00.00] 作词 : X\n[00:01.00]раз\n[00:02.00]два\n[00:03.00]три"}}"""
+        })
+        assertEquals(listOf("раз", "два", "три"), (lib.lyrics(Track("x", "Кто я", "9mice", 151, null)) as Lyrics.Synced).lines.map { it.text })
+        assertEquals(Lyrics.None, lib.lyrics(Track("x", "Другая песня", "9mice", 151, null)))
     }
 
     @Test

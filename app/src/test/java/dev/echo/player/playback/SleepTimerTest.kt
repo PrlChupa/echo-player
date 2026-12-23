@@ -105,4 +105,46 @@ class SleepTimerTest {
         assertFalse(timer.stopsHere())
         assertEquals(SleepState.Off, timer.state.value)
     }
+
+    /** Paused by hand while going quiet: it isn't paused again, and plays at full volume next time. */
+    @Test
+    fun pausedByHandMidFadeTheVolumeComesBackAtOnce() = runTest {
+        val music = FakeMusic()
+        val timer = timer(music)
+        timer.start(15)
+        advanceTimeBy(15 * 60_000L - 3_000)
+        assertTrue(music.levels.last() < 1f)
+        music.playing = false
+        advanceTimeBy(100)
+        assertEquals(1f, music.levels.last(), 0f)
+        advanceTimeBy(10_000)
+        assertEquals(0, music.pauses)
+        assertEquals(1f, music.levels.last(), 0f)
+        assertEquals(SleepState.Off, timer.state.value)
+    }
+
+    @Test
+    fun thePlayerGoneMidFadeTheTimerStillEnds() = runTest {
+        val timer = timer(FakeMusic())
+        timer.start(15)
+        advanceTimeBy(15 * 60_000L - 3_000)
+        timer.music = null
+        advanceTimeBy(10_000)
+        assertEquals(SleepState.Off, timer.state.value)
+    }
+
+    /** "At the end of the track" picked while already going quiet: loud again until it ends. */
+    @Test
+    fun endOfTrackPickedMidFadeGivesTheVolumeBack() = runTest {
+        val music = FakeMusic()
+        val timer = timer(music)
+        timer.start(15)
+        advanceTimeBy(15 * 60_000L - 2_000)
+        timer.atEndOfTrack()
+        advanceTimeBy(60_000)
+        assertEquals(1f, music.levels.last(), 0f)
+        assertEquals(0, music.pauses)
+        timer.cancel()
+        assertFalse("выключен: трек кончается как обычно", timer.stopsHere())
+    }
 }

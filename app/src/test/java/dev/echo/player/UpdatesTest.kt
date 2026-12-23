@@ -39,7 +39,11 @@ class UpdatesTest {
     private var digest: String? = "sha256:" + Updater.sha256(apk.inputStream())
     private var url: String? = null
     private var apiCode = 200
-    private var slow = false
+    @Volatile private var slow = false
+    /** The connection ends after this many bytes, though more were promised. */
+    private var cutAt = Int.MAX_VALUE
+    private var retryAfter: String? = null
+    private var now = 1_000_000_000L
     private val requests = Collections.synchronizedList(mutableListOf<Request>())
     private val dir = Files.createTempDirectory("updates").toFile()
     private val launched = mutableListOf<File>()
@@ -55,7 +59,7 @@ class UpdatesTest {
         fun answer(code: Int) = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("-")
         if (request.url.toString() == Updater.LATEST_RELEASE_API) {
             when {
-                apiCode != 200 -> answer(apiCode).body("".toResponseBody()).build()
+                apiCode != 200 -> answer(apiCode).apply { retryAfter?.let { header("Retry-After", it) } }.body("".toResponseBody()).build()
                 request.header("If-None-Match") == "\"tag-1\"" -> answer(304).body("".toResponseBody()).build()
                 else -> answer(200).header("ETag", "\"tag-1\"").body(releaseJson().toResponseBody()).build()
             }
@@ -72,7 +76,7 @@ class UpdatesTest {
     private fun download(cancelled: () -> Boolean) = object : Source {
         private var at = 0
         override fun read(sink: Buffer, byteCount: Long): Long {
-            if (at == apk.size) return -1
+            if (at == apk.size || at >= cutAt) return -1
             if (slow) Thread.sleep(50)
             if (cancelled()) throw IOException("Canceled")
             val n = minOf(8 * 1024, apk.size - at, byteCount.toInt())
@@ -107,6 +111,7 @@ class UpdatesTest {
         current = AppVersionNumber.parse(current),
         dir = dir,
         launch = launch,
+        now = { now },
     )
 
     private fun downloads() = requests.count { it.url.encodedPath.endsWith("/Echo.apk") }
@@ -123,6 +128,9 @@ class UpdatesTest {
         assertEquals(0, v("1.0").compareTo(v("1.0.0")))
         assertTrue(v("2.0.0") > v("1.99.99"))
         listOf(null, "", "latest", "v", "1.0-beta", "v1.0.39-rc1", "1..2", "x1.0.0").forEach { assertNull(it, AppVersionNumber.parse(it)) }
+        // GitHub's redirect counts only when it leads to a release of Echo's own.
+        assertEquals("1.0.40", ReleasePages.version("$RELEASES_URL/tag/v1.0.40").toString())
+        listOf(null, RELEASES_URL, "https://example.com/tag/v1.0.40").forEach { assertNull(it, ReleasePages.version(it)) }
     }
 
     @Test
@@ -273,5 +281,69 @@ class UpdatesTest {
         File(dir, "Echo-1.0.40.apk").writeText("installed by now")
         updater(current = "1.0.40").check()
         assertTrue(dir.listFiles().isNullOrEmpty())
+    }
+
+    /** A release may carry other files too: only the one called exactly Echo.apk is the update. */
+    @Test
+    fun theApkIsPickedByItsExactName() {
+        fun asset(name: String) = JSONObject().put("name", name).put("size", 5).put("browser_download_url", "https://x/$name")
+        fun apkOf(vararg names: String) =
+            ReleaseJson.parse(JSONObject(releaseJson()).put("assets", JSONArray(names.map(::asset))).toString())!!.apk
+        assertEquals("https://x/Echo.apk", apkOf("Echo.apk.sha256", "Echo-debug.apk", "echo.apk", "Echo.apk", "Echo.exe")?.url)
+        assertNull(apkOf("Echo-debug.apk", "echo.apk", "Echo.apk.sha256"))
+        assertNull(apkOf())
+        assertNull(ReleaseJson.parse(JSONObject(releaseJson()).apply { remove("assets") }.toString())!!.apk)
+    }
+
+    @Test
+    fun aDownloadCutShortOrOfAnotherSizeIsRefused() = runBlocking {
+        cutAt = 100 * 1024
+        val u = updater()
+        val release = u.offered()
+        u.install(release)
+        assertEquals(UpdateProblem.Network, problem(u))
+        cutAt = Int.MAX_VALUE
+        u.install(release.copy(apk = release.apk!!.copy(size = apk.size + 1L)))
+        assertEquals(UpdateProblem.Network, problem(u))
+        assertTrue(launched.isEmpty())
+        assertTrue(dir.listFiles().isNullOrEmpty())
+        // The connection is back: the same release installs.
+        u.install(release)
+        assertArrayEquals(apk, launched.single().readBytes())
+    }
+
+    /** A limited API is left alone for an hour, or for as long as it asks, and then asked again. */
+    @Test
+    fun theApiIsAskedAgainOnceTheWaitIsOver() = runBlocking {
+        fun asked() = requests.count { it.url.host == "api.github.com" }
+        for ((header, wait) in listOf(null to 3_600_000L, "60" to 3_600_000L, "7200" to 7_200_000L)) {
+            requests.clear()
+            retryAfter = header
+            apiCode = 429
+            val u = updater()
+            u.check()
+            now += wait - 1
+            u.check()
+            assertEquals("Retry-After $header", 1, asked())
+            apiCode = 200
+            now += 1
+            assertTrue(u.check() is UpdateStatus.Available)
+            assertEquals("Retry-After $header", 2, asked())
+        }
+    }
+
+    @Test
+    fun aCheckLeavesARunningDownloadAlone() = runBlocking {
+        slow = true
+        val u = updater()
+        val release = u.offered()
+        val job = async(Dispatchers.Default) { u.install(release) }
+        withTimeout(10_000) { while (u.status.value !is UpdateStatus.Downloading) delay(5) }
+        val before = requests.count { it.url.host == "api.github.com" }
+        assertTrue(u.check(manual = true) is UpdateStatus.Downloading)
+        assertEquals(before, requests.count { it.url.host == "api.github.com" })
+        slow = false
+        withTimeout(30_000) { job.await() }
+        assertArrayEquals(apk, launched.single().readBytes())
     }
 }

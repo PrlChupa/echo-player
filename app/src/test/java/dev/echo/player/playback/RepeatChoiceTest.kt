@@ -30,5 +30,9 @@ class RepeatChoiceTest {
             assertEquals(mode, RepeatChoice.load(RepeatChoice.save(mode)))
         }
         assertEquals(Player.REPEAT_MODE_ALL, RepeatChoice.load("Sometimes"))
+        // The words themselves are already in people's settings, so they can't change.
+        assertEquals(Player.REPEAT_MODE_OFF, RepeatChoice.load("Off"))
+        assertEquals(Player.REPEAT_MODE_ONE, RepeatChoice.load("One"))
+        assertEquals(Player.REPEAT_MODE_ALL, RepeatChoice.load("All"))
     }
 }

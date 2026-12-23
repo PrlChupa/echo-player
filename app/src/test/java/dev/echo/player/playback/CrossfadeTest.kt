@@ -49,6 +49,8 @@ class CrossfadeTest {
         assertEquals(4_000L, CrossfadeCurve.lengthMs(10_000, 180_000, 8_000))
         // So short a fade would sound like a cut: none.
         assertEquals(0L, CrossfadeCurve.lengthMs(3_000, 1_500, 180_000))
+        assertEquals(0L, CrossfadeCurve.lengthMs(3_000, 1_998, 180_000))
+        assertEquals(CrossfadeCurve.MIN_MS, CrossfadeCurve.lengthMs(3_000, 2_000, 180_000))
         // The next track's length unknown: it doesn't limit; the current one's unknown: no fade.
         assertEquals(3_000L, CrossfadeCurve.lengthMs(3_000, 200_000, 0))
         assertEquals(0L, CrossfadeCurve.lengthMs(3_000, 0, 200_000))
@@ -88,6 +90,9 @@ class CrossfadeTest {
         // Too little left: the plain way.
         assertEquals(Step.GiveUp, CrossfadeCurve.step(fade, out, 199_500, nextReady = false))
         assertEquals(Step.GiveUp, CrossfadeCurve.step(fade, out, 199_500, nextReady = true))
+        // The last moment a fade is still worth it, and one past the end (the length was a little off).
+        assertEquals(Step.Start, CrossfadeCurve.step(fade, out, 199_000, nextReady = true))
+        assertEquals(Step.GiveUp, CrossfadeCurve.step(fade, out, 200_300, nextReady = true))
     }
 
     @Test

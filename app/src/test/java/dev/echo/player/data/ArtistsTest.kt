@@ -107,6 +107,21 @@ class ArtistsTest {
         }
     }
 
+    @Test
+    fun aDamagedFileOfMatchesStartsOver() {
+        val file = File.createTempFile("matches", ".json")
+        try {
+            file.writeText("""{"кино|группа""")
+            val cache = MatchCache(file)
+            assertNull(cache[bloodSong])
+            cache[bloodSong] = blood
+            cache.save()
+            assertEquals(blood, MatchCache(file)[bloodSong])
+        } finally {
+            file.delete()
+        }
+    }
+
     /** A tap on a song already being looked for waits for that search instead of starting another. */
     @Test
     fun oneSearchPerSong() = runBlocking {

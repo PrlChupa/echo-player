@@ -148,7 +148,8 @@ class MixesTest {
     }
 
     private fun library(): Library {
-        val lib = Library(File.createTempFile("library", ".json").apply { delete() })
+        // The mixes' own clock: listening from "today" weighs more, and the test must not depend on the date.
+        val lib = Library(File.createTempFile("library", ".json").apply { delete() }, clock = { now })
         listOf("k1" to "Кино", "k2" to "Кино", "z1" to "Земфира", "z2" to "Земфира").forEach { (id, artist) ->
             repeat(if (artist == "Кино") 4 else 3) { lib.recordListen(track(id, artist), completed = true, skipped = false) }
         }

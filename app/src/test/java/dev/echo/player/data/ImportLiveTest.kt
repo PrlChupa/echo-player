@@ -2,25 +2,25 @@ package dev.echo.player.data
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeNoException
+import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
 
 /**
  * Real Spotify, Yandex Music and YouTube: the first songs of public playlists are found.
- * Skipped, not failed, when the network or a service doesn't answer.
+ * Skipped when a service refuses (see [LiveNet]); an answer Echo can't read, or a playlist that is
+ * gone, fails: either way someone has to look.
  */
 class ImportLiveTest {
-    private val http = okhttp3.OkHttpClient()
+    private val http = LiveNet.http
+
+    @get:Rule
+    val live = LiveNet("spotify.com", "music.yandex.net", *LiveNet.YOUTUBE)
 
     private fun importFirst(link: String, count: Int = 12): Pair<Int, Int> {
         YouTube.init(OkHttpDownloader(http), Locale.forLanguageTag("ru-RU"))
-        val source = try {
-            ImportSources.load(ImportLink.parse(link)!!, http)
-        } catch (e: ImportException) {
-            assumeNoException(e)
-            error("unreachable")
-        }
+        val source = ImportSources.load(ImportLink.parse(link)!!, http)
+        assertTrue("only ${source.tracks.size} songs read", source.tracks.size >= 5)
         val tracks = source.tracks.take(count)
         val found = runBlocking { matchTracks(tracks, { YouTube.search(it).tracks }) }
         for ((s, t) in tracks.zip(found)) println("${s.label} (${s.durationSec}s) -> ${t?.let { "${it.artist} — ${it.title} (${it.durationSec}s)" } ?: "NOT FOUND"}")

@@ -3,11 +3,11 @@ package dev.echo.player.data
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
+import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
 
@@ -15,16 +15,17 @@ import java.util.Locale
 class ArtistsLiveTest {
 
     companion object {
-        private val client = OkHttpClient()
-
         @BeforeClass
         @JvmStatic
         fun setUp() {
-            YouTube.init(OkHttpDownloader(client), Locale.forLanguageTag("ru-RU"))
+            YouTube.init(OkHttpDownloader(LiveNet.http), Locale.forLanguageTag("ru-RU"))
         }
     }
 
-    private val artists = Artists(CoroutineScope(Dispatchers.Default), Catalog(client), { YouTube.search(it).tracks })
+    @get:Rule
+    val live = LiveNet("deezer.com", *LiveNet.YOUTUBE)
+
+    private val artists = Artists(CoroutineScope(Dispatchers.Default), Catalog(LiveNet.http), { YouTube.search(it).tracks })
 
     private fun opens(name: String) = runBlocking {
         artists.loadArtist(name)

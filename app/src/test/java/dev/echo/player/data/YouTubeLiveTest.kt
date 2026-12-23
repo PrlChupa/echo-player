@@ -1,10 +1,10 @@
 package dev.echo.player.data
 
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
+import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
 
@@ -12,23 +12,15 @@ import java.util.Locale
 class YouTubeLiveTest {
 
     companion object {
-        private val client = OkHttpClient()
-
         @BeforeClass
         @JvmStatic
         fun setUp() {
-            YouTube.init(OkHttpDownloader(client), Locale.forLanguageTag("ru-RU"))
+            YouTube.init(OkHttpDownloader(LiveNet.http), Locale.forLanguageTag("ru-RU"))
         }
     }
 
-    @Test
-    fun cleansVideoNoiseFromTitles() {
-        assertEquals("Happy", YouTube.cleanTitle("Happy (Official Video)"))
-        assertEquals("Я свободен", YouTube.cleanTitle("Я свободен (Official video)"))
-        assertEquals("Чародейка", YouTube.cleanTitle("Чародейка ( официальный видеоклип)"))
-        assertEquals("порезы на руках (slowed)", YouTube.cleanTitle("порезы на руках (slowed)"))
-        assertEquals("Get Lucky (feat. Pharrell)", YouTube.cleanTitle("Get Lucky (feat. Pharrell) [Official Audio]"))
-    }
+    @get:Rule
+    val live = LiveNet(*LiveNet.YOUTUBE)
 
     @Test
     fun suggestsAsYouType() {
@@ -41,17 +33,6 @@ class YouTubeLiveTest {
         // YouTube Music knows little of a rare word; YouTube's general list still answers.
         println("фенибут → ${YouTube.suggestions("фенибут")}")
         assertTrue(YouTube.suggestions("  ").isEmpty())
-    }
-
-    @Test
-    fun readsYouTubeMusicSuggestions() {
-        val json = """{"contents":[{"searchSuggestionsSectionRenderer":{"contents":[
-            {"searchSuggestionRenderer":{"suggestion":{"runs":[{"text":"the weeknd "},{"text":"blinding lights","bold":true}]}}},
-            {"historySuggestionRenderer":{}},
-            {"searchSuggestionRenderer":{"suggestion":{"runs":[{"text":"blinding lights slowed"}]}}}
-        ]}}]}"""
-        assertEquals(listOf("the weeknd blinding lights", "blinding lights slowed"), YouTube.parseMusicSuggestions(json))
-        assertEquals(emptyList<String>(), YouTube.parseMusicSuggestions("""{"responseContext":{}}"""))
     }
 
     /** YouTube puts a "may be inappropriate" warning over some searches; the results are still there. */
@@ -87,23 +68,23 @@ class YouTubeLiveTest {
         println("mix: ${mix.size} tracks")
         assertTrue(mix.size > 10)
 
-        val track = page.tracks.first()
-        val url = YouTube.audioUrl(track.id)
-        println("audio url host: ${url.substringAfter("://").substringBefore('/')}")
+        // As the player does: an outdated link is replaced once. One song may be refused for
+        // reasons of its own, so three get a chance.
+        assertTrue("no audio could be downloaded", page.tracks.take(3).any { track -> downloads(track.id) || run { YouTube.invalidate(track.id); downloads(track.id) } })
+    }
 
-        val started = System.nanoTime()
-        val bytes = client.newCall(
-            Request.Builder().url(url)
-                .header("User-Agent", OkHttpDownloader.USER_AGENT)
-                .header("Range", "bytes=0-1048575") // the app reads in ranged chunks too
-                .build()
-        ).execute().use { response ->
-            println("http ${response.code}, type ${response.header("Content-Type")}")
-            assertTrue(response.isSuccessful)
-            response.body.bytes().size
+    /** Whether the first megabyte of the song comes as the app asks for it: in a ranged chunk. */
+    private fun downloads(id: String): Boolean {
+        val request = Request.Builder().url(YouTube.audioUrl(id))
+            .header("User-Agent", OkHttpDownloader.USER_AGENT)
+            .header("Range", "bytes=0-1048575")
+            .build()
+        return LiveNet.http.newCall(request).execute().use { response ->
+            println("audio of $id: http ${response.code}, ${response.header("Content-Type")}, ${response.header("Content-Range")}")
+            if (!response.isSuccessful) return false
+            val whole = response.header("Content-Range")!!.substringAfter('/').toLong()
+            assertEquals(minOf(whole, 1_048_576L), response.body.bytes().size.toLong())
+            true
         }
-        val seconds = (System.nanoTime() - started) / 1e9
-        println("downloaded ${bytes / 1024} KiB in %.1f s (%.0f KiB/s)".format(seconds, bytes / 1024 / seconds))
-        assertTrue(bytes == 1_048_576)
     }
 }

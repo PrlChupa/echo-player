@@ -1,11 +1,16 @@
 package dev.echo.player.data
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
 
 /** A track's wave: started from one song, it grows from that song's mix. Made-up mixes: nothing goes to YouTube. */
 class TrackWaveTest {
@@ -112,5 +117,57 @@ class TrackWaveTest {
         assertTrue(wave.isCurrent(second))
         wave.stop()
         assertFalse(wave.isCurrent(second))
+    }
+
+    @Test
+    fun aFetchForAnEarlierWaveIsNotAddedToTheNewOne() = runBlocking {
+        val asking = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        val wave = Wave(library(), mix = { seed -> if (seed == "x") { asking.countDown(); answer.await() }; mixOf(seed) })
+        wave.start(from = track("x"))
+        val late = async(Dispatchers.Default) { wave.grow() }
+        asking.await()
+        assertTrue(wave.growing.value)
+        assertNull(wave.grow()) // the player and the queue list asked at once: one fetch
+        wave.start(from = track("y"))
+        answer.countDown()
+        assertNull(late.await())
+        assertEquals(20, wave.grow()?.size) // and the new one can grow at once
+    }
+
+    @Test
+    fun aStoppedWaveDoesNotGrow() = runBlocking {
+        val wave = wave()
+        wave.start(from = track("x"))
+        assertEquals(20, wave.grow()?.size)
+        wave.stop()
+        assertNull(wave.grow())
+    }
+
+    @Test
+    fun withoutAConnectionThereIsNothingAndThenItGoesOn() = runBlocking {
+        var online = false
+        val wave = Wave(library(), mix = { if (online) mixOf(it) else throw IOException("offline") })
+        wave.start(from = track("x"))
+        assertNull(wave.grow())
+        assertFalse(wave.growing.value)
+        online = true
+        assertEquals(20, wave.grow()?.size)
+    }
+
+    /** "My wave" grows from several of what is liked, never from what is mostly skipped. */
+    @Test
+    fun myWaveMixesSeveralSeedsAndLeavesTheSkippedOut() = runBlocking {
+        val library = Library(File.createTempFile("library", ".json").apply { delete() })
+        listOf("a", "b", "c").forEach { library.toggleFavorite(track(it)) }
+        repeat(3) { library.recordListen(track("a"), completed = false, skipped = true) }
+        library.recordListen(track("d"), completed = true, skipped = false)
+        val wave = Wave(library, mix = { seed -> synchronized(asked) { asked += seed }; mixOf(seed) })
+        wave.start()
+        val batch = wave.nextBatch()
+        assertEquals(setOf("b", "c", "d"), asked.toSet())
+        for (seed in listOf("b", "c", "d")) assertTrue(seed, batch.count { it.id.startsWith("$seed-") } >= 6)
+        assertTrue(batch.none { it.id == "a" })
+        assertEquals(batch.size, batch.distinctBy { it.id }.size)
     }
 }

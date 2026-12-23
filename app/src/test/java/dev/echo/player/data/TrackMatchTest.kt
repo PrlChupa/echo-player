@@ -11,6 +11,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.search.SearchExtractor
 import java.util.concurrent.atomic.AtomicInteger
 
 class TrackMatchTest {
@@ -129,6 +131,19 @@ class TrackMatchTest {
             matchTracks(listOf(SourceTrack("A", listOf("X"), 100)), search = { throw java.io.IOException("offline") })
         }.exceptionOrNull()
         assertTrue(error is java.io.IOException)
+    }
+
+    /** YouTube knowing none of the songs is an answer; a captcha isn't one, and asking again won't help. */
+    @Test
+    fun nothingFoundIsAnAnswerAndACaptchaIsNot() = runBlocking {
+        val calls = AtomicInteger()
+        val songs = listOf(SourceTrack("A", listOf("X"), 100), SourceTrack("B", listOf("X"), 100))
+        val none = matchTracks(songs, search = { calls.incrementAndGet(); throw SearchExtractor.NothingFoundException("none") })
+        assertEquals(listOf(null, null), none)
+        assertEquals(2, calls.getAndSet(0))
+        val captcha = runCatching { matchTracks(songs, search = { calls.incrementAndGet(); throw ReCaptchaException("captcha", "") }) }
+        assertTrue("$captcha", captcha.exceptionOrNull() is ReCaptchaException)
+        assertEquals(2, calls.get())
     }
 
     @Test

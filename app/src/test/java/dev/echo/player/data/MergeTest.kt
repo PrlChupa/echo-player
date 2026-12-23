@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import kotlin.random.Random
 
 class MergeTest {
 
@@ -26,7 +27,10 @@ class MergeTest {
         val merged = merge(pc, phone)
         assertEquals(listOf("c", "b", "a"), merged.ids())
         assertEquals(mapOf("a" to 10L, "b" to 20L, "c" to 30L), merged.marks.favoriteAddedAt)
-        assertEquals(merged, merge(phone, pc).copy(favorites = merged.favorites)) // same either way round
+        // The same favorites and times either way round (the order isn't compared: each side puts what is new to it on top).
+        val other = merge(phone, pc)
+        assertEquals(merged.ids().toSet(), other.ids().toSet())
+        assertEquals(merged.marks, other.marks)
     }
 
     @Test
@@ -107,7 +111,8 @@ class MergeTest {
 
     @Test
     fun theLibraryTakesAMergeOnlyIfNothingChangedMeanwhile() {
-        val library = Library(File.createTempFile("library", ".json").apply { delete() })
+        var time = 1_000L // every change at its own moment, as when a person taps
+        val library = Library(File.createTempFile("library", ".json").apply { delete() }, clock = { time++ })
         library.toggleFavorite(track("a"))
         val before = library.snapshot()
         val merged = merge(before, favorites("b" to Long.MAX_VALUE / 2))
@@ -118,5 +123,57 @@ class MergeTest {
         val now = library.snapshot()
         assertTrue(library.adopt(merge(now, favorites("b" to Long.MAX_VALUE / 2)), basedOn = now))
         assertEquals(listOf("b", "c", "a"), library.favorites.value.map { it.id })
+    }
+
+    /** Everything but the order of favorites, which [merge] leaves to the side it runs on. */
+    private fun LibraryDoc.unordered() = Triple(favorites.toSet(), playlists.toSet(), marks)
+
+    /** Three devices with made-up histories agree on the same library, whoever syncs with whom first. */
+    @Test
+    fun theOrderOfSyncingDoesNotMatter() {
+        val random = Random(7)
+        repeat(300) { round ->
+            var time = 0L
+            fun some(names: String) = names.map { "$it" }.filter { random.nextBoolean() }
+            val times = (1L..60L).shuffled(random).iterator()
+            fun device(): LibraryDoc {
+                val here = some("abcdef")
+                val lists = some("pqr")
+                return LibraryDoc(
+                    favorites = here.map(::track),
+                    playlists = lists.map { Playlist(it, "$it${times.next()}", some("abc").map(::track), 100L + it[0].code, times.next(), times.next()) }
+                        .sortedByDescending { it.createdAt },
+                    marks = SyncMarks(
+                        favoriteAddedAt = here.associateWith { times.next() },
+                        favoritesOrderUpdatedAt = time++,
+                        removedFavorites = some("abcdef").filter { it !in here }.associateWith { times.next() },
+                        removedPlaylists = some("pqr").filter { it !in lists }.associateWith { times.next() },
+                    ),
+                )
+            }
+            val (a, b, c) = List(3) { device() }
+            val expected = merge(merge(a, b), c).unordered()
+            for ((x, y, z) in listOf(Triple(b, a, c), Triple(c, a, b), Triple(b, c, a))) {
+                assertEquals("round $round", expected, merge(merge(x, y), z).unordered())
+                assertEquals("round $round", expected, merge(z, merge(x, y)).unordered())
+            }
+        }
+    }
+
+    /** Favorites from before sync have no time: any removal is newer, and nothing else may drop them. */
+    @Test
+    fun favoritesFromBeforeSyncAreKeptUntilRemoved() {
+        val old = LibraryDoc(favorites = listOf(track("a"), track("b")))
+        val merged = merge(old, favorites("c" to 5, removed = mapOf("b" to 3)))
+        assertEquals(setOf("a", "c"), merged.ids().toSet())
+        assertEquals(old.ids(), merge(old, LibraryDoc()).ids())
+    }
+
+    @Test
+    fun editingAPlaylistDoesNotBringItBackAfterItWasDeletedElsewhere() {
+        val edited = Playlist("p", "P", listOf(track("a")), createdAt = 1, tracksUpdatedAt = 100)
+        val deleted = LibraryDoc(marks = SyncMarks(removedPlaylists = mapOf("p" to 50)))
+        assertTrue(merge(LibraryDoc(playlists = listOf(edited)), deleted).playlists.isEmpty())
+        assertTrue(merge(deleted, LibraryDoc(playlists = listOf(edited))).playlists.isEmpty())
     }
 }

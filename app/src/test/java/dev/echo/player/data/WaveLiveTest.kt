@@ -1,11 +1,11 @@
 package dev.echo.player.data
 
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
+import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.util.Locale
@@ -18,9 +18,12 @@ class WaveLiveTest {
         @BeforeClass
         @JvmStatic
         fun setUp() {
-            YouTube.init(OkHttpDownloader(OkHttpClient()), Locale.forLanguageTag("ru-RU"))
+            YouTube.init(OkHttpDownloader(LiveNet.http), Locale.forLanguageTag("ru-RU"))
         }
     }
+
+    @get:Rule
+    val live = LiveNet(*LiveNet.YOUTUBE)
 
     private fun track(id: String, title: String, artist: String) = Track(id, title, artist, 240, null)
 

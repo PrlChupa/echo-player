@@ -1,16 +1,37 @@
 package dev.echo.player.data
 
+import dev.echo.player.ui.S
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.time.Instant
+import java.time.YearMonth
+import java.util.TimeZone
 
 class LibraryTest {
 
     private fun track(id: String) = Track(id, "Title $id", "Artist", 200, null)
 
     private fun tempFile() = File.createTempFile("library", ".json").apply { delete() }
+
+    /**
+     * Saves come a moment after a change: waits for [file] to hold what it should, however slow the
+     * machine. The file is opened only after its size has changed: Windows won't replace a file
+     * that is being read, so constant peeking would make the save itself fail.
+     */
+    private fun awaitSaved(file: File, saved: (Library) -> Boolean) {
+        val until = System.nanoTime() + 20_000_000_000
+        var seen = 0L
+        while (true) {
+            val size = file.length()
+            if (size != seen && saved(Library(file))) return
+            seen = size
+            assertTrue("not saved by itself", System.nanoTime() < until)
+            Thread.sleep(20)
+        }
+    }
 
     /** Listening is kept by month, in the file too; the first month says from which day it counts. */
     @Test
@@ -64,7 +85,7 @@ class LibraryTest {
         library.renamePlaylist(id, "Ночь, город")
         library.toggleFavorite(track("z"))
 
-        Thread.sleep(1200) // saves are debounced
+        awaitSaved(file) { it.isFavorite("z") } // the last change; nothing asks for the save
         val reloaded = Library(file)
         val playlist = reloaded.playlists.value.single()
         assertEquals("Ночь, город", playlist.name)
@@ -77,9 +98,9 @@ class LibraryTest {
         val file = File(File.createTempFile("library", "").apply { delete() }, "nested/library.json")
         val library = Library(file)
         library.toggleFavorite(track("a"))
-        Thread.sleep(1200)
+        awaitSaved(file) { it.isFavorite("a") }
         library.toggleFavorite(track("b")) // second save: the file already exists
-        Thread.sleep(1200)
+        awaitSaved(file) { it.isFavorite("b") }
         assertEquals(listOf("b", "a"), Library(file).favorites.value.map { it.id })
     }
 
@@ -106,10 +127,10 @@ class LibraryTest {
         val library = Library(tempFile())
         val first = library.createPlaylist("   ")
         library.createPlaylist("Второй")
-        assertEquals("Новый плейлист", library.playlists.value.last().name)
+        assertEquals(S.newPlaylist, library.playlists.value.last().name)
         assertEquals("Второй", library.playlists.value.first().name) // newest first
         library.renamePlaylist(first, " ")
-        assertEquals("Новый плейлист", library.playlists.value.last().name)
+        assertEquals(S.newPlaylist, library.playlists.value.last().name)
         library.deletePlaylist(first)
         assertTrue(library.playlists.value.none { it.id == first })
     }
@@ -205,5 +226,86 @@ class LibraryTest {
         val later = Library(file, clock).syncMarks()
         assertTrue(later.removedFavorites.isEmpty())
         assertTrue(later.removedPlaylists.isEmpty())
+    }
+
+    /** A month ends at the listener's own midnight, not at Greenwich's. */
+    @Test
+    fun aMonthEndsAtLocalMidnight() {
+        val was = TimeZone.getDefault()
+        try {
+            for ((zone, month) in listOf("Asia/Tokyo" to 1, "UTC" to 12, "America/New_York" to 12)) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                val library = Library(tempFile(), clock = { Instant.parse("2026-12-31T20:00:00Z").toEpochMilli() })
+                library.recordHeard(track("a"), 1_000)
+                assertEquals(zone, month, library.months.value.single().month.monthValue)
+            }
+        } finally {
+            TimeZone.setDefault(was)
+        }
+    }
+
+    @Test
+    fun aYearOfMonthsIsKept() {
+        var now = 0L
+        val library = Library(tempFile(), clock = { now })
+        val first = YearMonth.of(2025, 1)
+        for (i in 0L..19L) {
+            now = first.plusMonths(i).atDay(15).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            library.recordHeard(track("a"), 1_000)
+        }
+        assertEquals((19L downTo 7L).map { first.plusMonths(it) }, library.months.value.map { it.month })
+    }
+
+    /** Too many songs in a month: the ones heard least go, but the time they took still counts. */
+    @Test
+    fun aCrowdedMonthKeepsItsFavoritesAndItsTotal() {
+        val library = Library(tempFile(), clock = { 1_800_000_000_000 })
+        library.recordListen(track("loved"), completed = true, skipped = false)
+        for (i in 1..1000) library.recordHeard(track("t$i"), 1_000L + i)
+        val month = library.months.value.single()
+        assertTrue("${month.tracks.size}", month.tracks.size < 1000)
+        assertEquals((1..1000).sumOf { 1_000L + it }, month.heardMs)
+        assertTrue("loved" in month.tracks && "t1000" in month.tracks)
+        assertFalse("t1" in month.tracks)
+    }
+
+    @Test
+    fun listensAreCountedAndPassingByIsNot() {
+        val file = tempFile()
+        val library = Library(file, clock = { 5_000 })
+        library.recordListen(track("a"), completed = false, skipped = false)
+        library.recordHeard(track("a"), 0)
+        assertTrue(library.stats.value.isEmpty() && library.months.value.isEmpty())
+        library.recordListen(track("a"), completed = true, skipped = false)
+        library.recordListen(track("a"), completed = true, skipped = false)
+        library.recordListen(track("a"), completed = false, skipped = true)
+        library.flush()
+        assertEquals(mapOf("a" to PlayStat(track("a"), plays = 2, skips = 1, lastPlayed = 5_000)), Library(file).stats.value)
+    }
+
+    /** Whatever is in the file, the app starts, and what is done next is saved. */
+    @Test
+    fun aDamagedFileDoesNotStopTheApp() {
+        for (text in listOf("", "{", "[]", "null", """{"favorites":[{"title":"no id"}]}""", """{"favorites":[],"stats":[{"plays":1}]}""")) {
+            val file = tempFile().apply { writeText(text) }
+            val library = Library(file)
+            assertTrue(text, library.favorites.value.isEmpty() && library.stats.value.isEmpty())
+            library.toggleFavorite(track("a"))
+            library.flush()
+            assertEquals(text, listOf("a"), Library(file).favorites.value.map { it.id })
+        }
+    }
+
+    @Test
+    fun aFailedSaveLeavesTheLibraryWorking() {
+        val notAFolder = File.createTempFile("library", "")
+        val library = Library(File(notAFolder, "library.json"))
+        library.toggleFavorite(track("a"))
+        library.flush()
+        assertTrue(library.isFavorite("a"))
+        notAFolder.delete()
+        library.toggleFavorite(track("b")) // room again: everything is saved, not only the last change
+        library.flush()
+        assertEquals(listOf("b", "a"), Library(File(notAFolder, "library.json")).favorites.value.map { it.id })
     }
 }

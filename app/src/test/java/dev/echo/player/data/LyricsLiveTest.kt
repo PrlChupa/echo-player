@@ -1,9 +1,9 @@
 package dev.echo.player.data
 
-import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
+import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 import java.util.Locale
@@ -12,7 +12,7 @@ import java.util.Locale
 class LyricsLiveTest {
 
     companion object {
-        private val http = OkHttpClient()
+        private val http = LiveNet.http
 
         @BeforeClass
         @JvmStatic
@@ -20,6 +20,9 @@ class LyricsLiveTest {
             YouTube.init(OkHttpDownloader(http), Locale.forLanguageTag("ru-RU"))
         }
     }
+
+    @get:Rule
+    val live = LiveNet("lrclib.net", "music.163.com", *LiveNet.YOUTUBE)
 
     private val find = LyricsStore.finder(http)
 

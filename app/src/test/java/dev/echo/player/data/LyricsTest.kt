@@ -2,6 +2,9 @@ package dev.echo.player.data
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -66,7 +69,7 @@ class LyricsTest {
     fun namesCompareWithoutCaseAccentsOrPunctuation() {
         assertEquals(1.0, LyricsNames.similarity("Beyoncé", "beyonce"), 0.0)
         assertEquals(1.0, LyricsNames.similarity("Ёлка", "елка"), 0.0)
-        assertEquals(1.0, LyricsNames.similarity("Don't Stop Me Now", "Dont Stop Me Now"), 0.1)
+        assertEquals(1.0, LyricsNames.similarity("Don't Stop Me Now", "Dont Stop Me Now"), 0.0)
         assertEquals(1.0, LyricsNames.similarity("Get Lucky", "Get Lucky (feat. Pharrell Williams)"), 0.0)
         assertTrue(LyricsNames.similarity("Get Lucky", "Lose Yourself") < 0.1)
     }
@@ -217,7 +220,9 @@ class LyricsTest {
         assertEquals(plain, lyricsFrom({ plain }, { throw IOException() })(track))
         assertEquals(synced, lyricsFrom({ throw IOException() }, { synced })(track))
         assertEquals(Lyrics.None, lyricsFrom({ Lyrics.None }, { throw IOException() })(track))
-        assertTrue(runCatching { lyricsFrom({ throw IOException() }, { Lyrics.None })(track) }.isFailure)
+        assertTrue(runCatching { lyricsFrom({ throw IOException() }, { Lyrics.None })(track) }.exceptionOrNull() is IOException)
+        // Timed words, or nothing to sing: the second one isn't bothered.
+        for (enough in listOf(synced, Lyrics.Instrumental)) assertEquals(enough, lyricsFrom({ enough }, { error("asked for nothing") })(track))
     }
 
     @Test
@@ -354,5 +359,76 @@ class LyricsTest {
         store { calls++; Lyrics.None }.request(kukushka)
         store { calls++; Lyrics.None }.request(kukushka)
         assertEquals(1, calls)
+    }
+
+    /** Asked again when Echo has learned to find more; what was found stays. */
+    @Test
+    fun cacheOfAnOlderEcho() {
+        val cache = LyricsCache(dir, clock = { now })
+        File(dir, "none.json").writeText("""{"v":1,"at":$now,"kind":"none","text":""}""")
+        File(dir, "words.json").writeText("""{"kind":"plain","text":"la"}""")
+        assertNull(cache.read("none"))
+        assertEquals(Lyrics.Plain(listOf("la")), cache.read("words"))
+        assertNull(cache.read("words", since = LyricsCache.FITTED_VERSION))
+    }
+
+    @Test
+    fun storeAsksAgainByItselfAfterAFailure() = runBlocking {
+        var calls = 0
+        val s = LyricsStore(
+            LyricsCache(dir), { if (++calls < 3) throw IOException("offline") else Lyrics.Instrumental },
+            CoroutineScope(Dispatchers.Default), again = listOf(1, 1, 60_000),
+        )
+        s.request(kukushka)
+        withTimeout(10_000) { s.states.first { it[kukushka.id] == LyricsState.Ready(Lyrics.Instrumental) } }
+        assertEquals(3, calls)
+    }
+
+    @Test
+    fun timedWordsOfALaterSearchBeatUntimedOnesOfAnEarlier() {
+        val server = FakeServer { url ->
+            when (url.queryParameter("q")) {
+                null -> null
+                "Кино Кукушка" -> """[{"trackName":"Кукушка","artistName":"Кино","duration":397,"plainLyrics":"a"}]"""
+                else -> """[{"trackName":"Кукушка","artistName":"Кино","duration":397,"syncedLyrics":"[00:01.00]a"}]"""
+            }
+        }
+        assertEquals(Lyrics.Synced(listOf(LyricLine(1000, "a"))), server.lib.lyrics(kukushka))
+    }
+
+    @Test
+    fun anAnswerThatIsNotJsonIsNoWords() {
+        val server = FakeServer { "<html>maintenance</html>" }
+        assertEquals(Lyrics.None, server.lib.lyrics(kukushka))
+        assertEquals(Lyrics.None, NetEase({ "<html>" }).lyrics(kukushka))
+        // However many ways a title can be read, a free server isn't flooded.
+        server.asked.clear()
+        server.lib.lyrics(Track("x", "One - Two | Three by Four // Five - Six", "Someone", 200, null))
+        assertTrue("${server.asked.size}", server.asked.size in 2..7)
+    }
+
+    /** Stretched too far to be the same song at another speed: the words only. */
+    @Test
+    fun timesAreNotStretchedBeyondReason() {
+        val song = rec("Midnight City", "M83", 243.0)
+        for ((sec, timed) in listOf(200L to true, 400L to true, 120L to false, 500L to false)) {
+            val best = LyricsMatch.best(listOf(song), LyricsQuery("Midnight City", "M83"), sec, retimed = true)!!
+            assertEquals("$sec s", timed, best.syncedLyrics != null)
+            assertEquals("$sec s", timed, best.stretched)
+        }
+    }
+
+    @Test
+    fun aBusyServerIsAskedAgainAndARefusalIsAnError() {
+        var asked = 0
+        val busy = fakeHttp { request ->
+            if (++asked == 1) fakeResponse(request, 429, "", "Retry-After" to "1")
+            else fakeResponse(request, 200, """{"trackName":"Кукушка","artistName":"Кино","instrumental":true}""")
+        }
+        assertEquals(Lyrics.Instrumental, LrcLib.over(busy).lyrics(kukushka))
+        assertEquals(2, asked)
+        assertEquals(Lyrics.None, LrcLib.over(fakeHttp { fakeResponse(it, 404, "") }).lyrics(kukushka))
+        val refused = runCatching { LrcLib.over(fakeHttp { fakeResponse(it, 403, "") }).lyrics(kukushka) }
+        assertTrue("$refused", refused.exceptionOrNull() is IOException)
     }
 }

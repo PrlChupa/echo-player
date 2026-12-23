@@ -1,5 +1,6 @@
 package dev.echo.player.ui
 
+import androidx.compose.runtime.saveable.SaverScope
 import dev.echo.player.data.CatalogAlbum
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -45,5 +46,15 @@ class ArtistPagesTest {
         assertEquals("ненайденная пропускается", 3, QueuePlace.of(order, 4, listOf("a", "b", "c")))
         assertEquals("чужие треки остаются на местах", 2, QueuePlace.of(order, 1, listOf("x", "a", "c")))
         assertNull("играет другое", QueuePlace.of(order, 1, listOf("x", "y")))
+    }
+
+    /** The saver itself, as the system uses it; a page it can't read is left out, the rest stay. */
+    @Test
+    fun theWholeTrailIsRestored() {
+        val trail = Trail().artist("Кино").album(album, "Кино").artist("Земфира")
+        val saved = with(Trail.Saver) { SaverScope { true }.save(trail) }!!
+        assertEquals(trail, Trail.Saver.restore(saved))
+        val lines = (saved as List<*>).toMutableList().also { it[1] = "{\"id\":5,\"album\":\"?\"}" }
+        assertEquals(listOf("Кино", "Земфира"), Trail.Saver.restore(lines)!!.places.map { (it as Place.Artist).name })
     }
 }

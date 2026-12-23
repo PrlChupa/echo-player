@@ -52,4 +52,10 @@ class SuggestionsTest {
         assertFalse(SearchUiState(query = "blinding lights", searched = "blinding lights").suggesting)
         assertTrue(SearchUiState(query = "blinding light", searched = "blinding lights").suggesting)
     }
+
+    @Test
+    fun aPastSearchIsNotRepeatedInAnotherCase() {
+        val shown = Suggestions.instant(listOf("Billie Jean"), listOf(Suggestion("billie jean", mine = false)), "bil")
+        assertEquals(listOf(Suggestion("Billie Jean", mine = true)), shown)
+    }
 }

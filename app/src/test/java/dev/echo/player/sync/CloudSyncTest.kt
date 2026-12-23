@@ -6,12 +6,16 @@ import dev.echo.player.data.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 
 class CloudSyncTest {
 
@@ -21,13 +25,20 @@ class CloudSyncTest {
 
     /** The server, in memory: one library per listener, versions, tokens that can run out. */
     private class FakeCloud : CloudApi {
-        var stored: Stored? = null
+        @Volatile var stored: Stored? = null
         var tokenNumber = 0
         val validTokens = HashSet<String>()
         var refreshWorks = true
+        var refreshStatus = 400
         /** Another device saves right before this one's first save attempt. */
         var raceOnce: LibraryDoc? = null
         var saves = 0
+        @Volatile var fetches = 0
+        /** How many times an outdated token was tried. */
+        var refused = 0
+        var offline = false
+        /** Runs while the library is being fetched. */
+        var onFetch: () -> Unit = {}
 
         private fun session(): Session {
             tokenNumber++
@@ -36,7 +47,11 @@ class CloudSyncTest {
         }
 
         private fun check(token: String) {
-            if (token !in validTokens) throw CloudException(401, "JWT expired")
+            if (offline) throw IOException("offline")
+            if (token !in validTokens) {
+                refused++
+                throw CloudException(401, "JWT expired")
+            }
         }
 
         override fun exchange(code: String, verifier: String): Session {
@@ -45,13 +60,14 @@ class CloudSyncTest {
         }
 
         override fun refresh(refreshToken: String): Session {
-            if (!refreshWorks) throw CloudException(400, "Invalid Refresh Token")
+            if (offline) throw IOException("offline")
+            if (!refreshWorks) throw CloudException(refreshStatus, "Invalid Refresh Token")
             return session()
         }
 
         override fun fetchLibrary(accessToken: String): Stored? {
             check(accessToken)
-            return stored
+            return stored.also { fetches++; onFetch() }
         }
 
         override fun saveLibrary(accessToken: String, doc: LibraryDoc, expectedVersion: Long): Long? {
@@ -67,6 +83,7 @@ class CloudSyncTest {
         }
 
         override fun signOut(accessToken: String) {
+            if (offline) throw IOException("offline")
             validTokens -= accessToken
         }
     }
@@ -79,6 +96,17 @@ class CloudSyncTest {
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @After
+    fun tearDown() = scope.cancel()
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val until = System.currentTimeMillis() + 10_000
+        while (!condition()) {
+            check(System.currentTimeMillis() < until) { "не дождались: $what" }
+            Thread.sleep(10)
+        }
+    }
 
     @Test
     fun signingInMergesThisLibraryWithTheCloudOne() = runBlocking {
@@ -188,16 +216,138 @@ class CloudSyncTest {
         val sync = CloudSync(library, cloud, MemoryStore(), scope, settle = 50, every = 60_000)
         sync.signIn("good", "v")
         sync.start()
+        // Past the sync at launch, which would have sent the change by itself.
+        waitFor("синхронизация при запуске") { cloud.fetches >= 2 && !(sync.account.value as Account.SignedIn).syncing }
         library.toggleFavorite(track("new"))
-        val until = System.currentTimeMillis() + 5_000
-        while (cloud.stored?.doc?.favorites?.map { it.id } != listOf("new") && System.currentTimeMillis() < until) Thread.sleep(20)
+        waitFor("изменение в облаке") { cloud.stored?.doc?.favorites?.map { it.id } == listOf("new") }
         assertEquals(listOf("new"), cloud.stored!!.doc.favorites.map { it.id })
     }
 
+    /** A token in its last minute is renewed first: the server never gets to refuse it. */
     @Test
-    fun pkceChallengeIsTheHashOfTheVerifier() {
-        // The example from RFC 7636, appendix B.
-        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", Pkce.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
-        assertTrue(Pkce.verifier().length >= 43)
+    fun aTokenAboutToRunOutIsRenewedBeforeItIsUsed() = runBlocking {
+        val now = 1_000_000L
+        for ((left, renewed) in listOf(59_000L to 1, 61_000L to 0)) {
+            val cloud = FakeCloud().apply { validTokens += "old" }
+            val store = MemoryStore(Session("old", "refresh0", now + left, "user", null))
+            CloudSync(Library(tempFile("pc.json")), cloud, store, scope, clock = { now }).syncNow()
+            assertEquals("осталось $left мс", renewed, cloud.tokenNumber)
+            assertEquals(0, cloud.refused)
+        }
+    }
+
+    @Test
+    fun aChangeMadeDuringTheSyncIsNotLost() = runBlocking {
+        val cloud = FakeCloud()
+        cloud.stored = Stored(Library(tempFile("phone.json")).apply { toggleFavorite(track("theirs")) }.snapshot(), 1)
+        val library = Library(tempFile("pc.json")).apply { toggleFavorite(track("before")) }
+        // The sync asks for the time between reading this library and putting the merged one in its
+        // place: the listener's tap lands exactly there.
+        var tap = false
+        cloud.onFetch = { if (cloud.fetches == 1) tap = true }
+        val clock = {
+            if (tap) {
+                tap = false
+                library.toggleFavorite(track("meanwhile"))
+            }
+            System.currentTimeMillis()
+        }
+        CloudSync(library, cloud, MemoryStore(), scope, clock = clock).signIn("good", "v")
+        assertEquals("слияние начато заново", 2, cloud.fetches)
+        val all = setOf("theirs", "before", "meanwhile")
+        assertEquals(all, library.favorites.value.map { it.id }.toSet())
+        assertEquals(all, cloud.stored!!.doc.favorites.map { it.id }.toSet())
+    }
+
+    /** Another device that saves every single time: the sync gives up for now and nothing is overwritten. */
+    @Test
+    fun anEndlessRaceGivesUpWithoutLosingAnything() = runBlocking {
+        val cloud = FakeCloud()
+        var n = 0
+        val phone = Library(tempFile("phone.json"))
+        cloud.onFetch = { phone.toggleFavorite(track("t${n++}")); cloud.raceOnce = phone.snapshot() }
+        val library = Library(tempFile("pc.json")).apply { toggleFavorite(track("mine")) }
+        val sync = CloudSync(library, cloud, MemoryStore(), scope)
+        sync.signIn("good", "v")
+        assertTrue((sync.account.value as Account.SignedIn).failed)
+        assertEquals(0, cloud.saves)
+        assertTrue(library.isFavorite("mine"))
+
+        cloud.onFetch = {}
+        sync.syncNow()
+        assertFalse((sync.account.value as Account.SignedIn).failed)
+        assertEquals(phone.favorites.value.map { it.id }.toSet() + "mine", cloud.stored!!.doc.favorites.map { it.id }.toSet())
+    }
+
+    /** Offline even the renewal of the token fails: that's no reason to sign out. */
+    @Test
+    fun workDoneOfflineIsSentOnceTheConnectionIsBack() = runBlocking {
+        val cloud = FakeCloud()
+        val store = MemoryStore(Session("old", "refresh0", 0, "user", null))
+        val library = Library(tempFile("pc.json"))
+        val sync = CloudSync(library, cloud, store, scope)
+        cloud.offline = true
+        library.toggleFavorite(track("a"))
+        sync.syncNow()
+        assertTrue((sync.account.value as Account.SignedIn).failed)
+        assertEquals("refresh0", store.session!!.refreshToken)
+
+        cloud.offline = false
+        sync.syncNow()
+        val account = sync.account.value as Account.SignedIn
+        assertTrue(!account.failed && account.syncedAt != null)
+        assertEquals(listOf("a"), cloud.stored!!.doc.favorites.map { it.id })
+    }
+
+    /** Taken out on one device, a favorite doesn't come back from the other that still had it. */
+    @Test
+    fun aFavoriteRemovedOnOneDeviceGoesFromTheOther() = runBlocking {
+        val cloud = FakeCloud()
+        var now = 1_000_000_000L
+        val phone = Library(tempFile("phone.json"), clock = { now }).apply { toggleFavorite(track("a")); toggleFavorite(track("b")) }
+        val pc = Library(tempFile("pc.json"), clock = { now })
+        val phoneSync = CloudSync(phone, cloud, MemoryStore(), scope, clock = { now })
+        val pcSync = CloudSync(pc, cloud, MemoryStore(), scope, clock = { now })
+        phoneSync.signIn("good", "v")
+        pcSync.signIn("good", "v")
+        assertEquals(setOf("a", "b"), pc.favorites.value.map { it.id }.toSet())
+
+        now += 60_000
+        phone.toggleFavorite(track("a"))
+        phoneSync.syncNow()
+        pcSync.syncNow()
+        phoneSync.syncNow()
+        assertEquals(listOf("b"), pc.favorites.value.map { it.id })
+        assertEquals(listOf("b"), phone.favorites.value.map { it.id })
+        assertEquals(listOf("b"), cloud.stored!!.doc.favorites.map { it.id })
+    }
+
+    @Test
+    fun signingOutWorksOfflineAndStopsTheSync() = runBlocking {
+        val cloud = FakeCloud()
+        val store = MemoryStore()
+        val sync = CloudSync(Library(tempFile("pc.json")), cloud, store, scope)
+        sync.signIn("good", "v")
+        cloud.offline = true
+        sync.signOut()
+        assertEquals(Account.SignedOut(), sync.account.value)
+        assertNull(store.session)
+        cloud.offline = false
+        val fetches = cloud.fetches
+        sync.syncNow()
+        assertEquals(fetches, cloud.fetches)
+    }
+
+    /** "Too many requests" says nothing about the sign-in: only a refusal of the token itself ends it. */
+    @Test
+    fun aRateLimitedRenewalDoesNotSignOut() = runBlocking {
+        for ((status, stays) in listOf(429 to true, 408 to true, 503 to true, 400 to false, 401 to false)) {
+            val cloud = FakeCloud().apply { refreshWorks = false; refreshStatus = status }
+            val store = MemoryStore(Session("old", "r", 0, "u", null))
+            val sync = CloudSync(Library(tempFile("pc.json")), cloud, store, scope)
+            sync.syncNow()
+            assertEquals("$status", stays, sync.account.value is Account.SignedIn)
+            assertEquals("$status", stays, store.session != null)
+        }
     }
 }

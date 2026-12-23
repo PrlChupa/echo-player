@@ -5,8 +5,10 @@ import dev.echo.player.data.LibraryDoc
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -19,8 +21,12 @@ class ProfileSyncTest {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    @After
+    fun tearDown() = scope.cancel()
+
     private class Cloud(var missingTable: Boolean = false) : CloudApi, ProfileApi {
-        var row: RemoteProfile? = null
+        @Volatile var row: RemoteProfile? = null
+        var profileDown = false
         var picture: ByteArray? = null
         var saves = 0
         var pictureDownloads = 0
@@ -34,6 +40,7 @@ class ProfileSyncTest {
         override fun signOut(accessToken: String) {}
 
         override fun fetchProfile(accessToken: String): RemoteProfile? {
+            if (profileDown) throw java.io.IOException("offline")
             if (missingTable) throw CloudException(404, "relation \"public.profiles\" does not exist")
             return row
         }
@@ -89,7 +96,7 @@ class ProfileSyncTest {
     private fun sync(cloud: Cloud, device: Device, session: Session = session(), errors: MutableList<Throwable> = mutableListOf()) =
         CloudSync(
             Library(File.createTempFile("library", ".json").apply { delete() }), cloud, Store(session), scope,
-            clock = { 5_000L }, profile = device,
+            clock = { 5_000L }, settle = 50, profile = device,
         ).also { s -> s.onError = { errors += it } }
 
     @Test
@@ -183,5 +190,47 @@ class ProfileSyncTest {
         // Saved before names were: still reads.
         val old = s.toJson().apply { remove("name"); remove("picture") }
         assertEquals(s.copy(name = null, picture = null), Session.fromJson(old))
+    }
+
+    @Test
+    fun anEditIsSentAMomentLater() {
+        val cloud = Cloud()
+        val device = Device()
+        val s = sync(cloud, device)
+        s.start()
+        fun waitFor(what: String, condition: () -> Boolean) {
+            val until = System.currentTimeMillis() + 10_000
+            while (!condition()) {
+                check(System.currentTimeMillis() < until) { "не дождались: $what" }
+                Thread.sleep(10)
+            }
+        }
+        // Past the sync at launch: from here only the edit itself can send anything.
+        waitFor("запуск") { device.edits.subscriptionCount.value > 0 && (s.account.value as Account.SignedIn).syncedAt != null }
+        assertNull("пустой профиль не отправляется", cloud.row)
+        device.name = "Аня"
+        device.changedAt = 6_000
+        device.edits.tryEmit(Unit)
+        waitFor("правка в аккаунте") { cloud.row == RemoteProfile("Аня", null, 6_000) }
+    }
+
+    @Test
+    fun aProfileThatFailsIsReportedButTheLibraryIsSynced() = runBlocking {
+        val errors = mutableListOf<Throwable>()
+        val device = Device(name = "Аня", changedAt = 1)
+        val s = sync(Cloud().apply { profileDown = true }, device, errors = errors)
+        s.syncNow()
+        assertEquals("offline", errors.single().message)
+        assertEquals(false, (s.account.value as Account.SignedIn).failed)
+        assertEquals("Аня", device.name)
+    }
+
+    @Test
+    fun withoutGitHubsPictureTheNameStillComes() = runBlocking {
+        val cloud = Cloud().apply { githubPicture = null }
+        val device = Device()
+        sync(cloud, device, session(name = "Octo Cat", picture = "https://avatars.githubusercontent.com/u/1")).syncNow()
+        assertEquals(RemoteProfile("Octo Cat", null, 1_000), cloud.row)
+        assertNull(device.picture)
     }
 }

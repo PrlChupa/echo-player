@@ -242,7 +242,8 @@ class CloudSync(
             api.refresh(old.refreshToken)
         } catch (e: CloudException) {
             // The sign-in is no longer valid: signed out, until the listener signs in again.
-            if (e.status in 400..499) {
+            // "Too slow" and "too many requests" say nothing about it: tried again later.
+            if (e.status in 400..499 && e.status != 408 && e.status != 429) {
                 session = null
                 store.save(null)
             }

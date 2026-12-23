@@ -46,7 +46,7 @@ class VinylTest {
     fun theRecordLeavesRoomForTheWordsAndTheButtonsOnAnyPhone() {
         // Width, height, status bar, navigation bar.
         val phones = listOf(
-            listOf(360, 640, 24, 48), listOf(360, 640, 24, 24), listOf(360, 800, 32, 24),
+            listOf(320, 568, 24, 48), listOf(360, 640, 24, 48), listOf(360, 640, 24, 24), listOf(360, 800, 32, 24),
             listOf(393, 852, 40, 24), listOf(412, 915, 40, 48), listOf(800, 1280, 24, 48),
         )
         for ((w, h, top, nav) in phones) {

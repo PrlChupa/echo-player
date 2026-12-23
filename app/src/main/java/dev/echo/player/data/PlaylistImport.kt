@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -222,7 +223,8 @@ object ImportSources {
     /** "Price Tag" with version "Acoustic Version" becomes "Price Tag (Acoustic Version)". */
     private fun yandexTrack(t: JSONObject): SourceTrack? {
         val title = t.optString("title").trim().ifEmpty { return null }
-        val version = t.optString("version").trim()
+        // Android reads a JSON null as the word "null".
+        val version = if (t.isNull("version")) "" else t.optString("version").trim()
         val artists = t.optJSONArray("artists") ?: JSONArray()
         return SourceTrack(
             title = if (version.isEmpty()) title else "$title ($version)",
@@ -254,6 +256,9 @@ suspend fun matchTracks(
     val results = source.map { track ->
         async(Dispatchers.IO) {
             gate.withPermit {
+                // Cancelling reaches the searches one by one, and each frees its place for the next: without
+                // asking the whole import, a few more would start only to be stopped.
+                this@coroutineScope.ensureActive()
                 val candidates = try {
                     runInterruptible { searchWithRetry(search, TrackMatch.query(track)) }
                 } catch (e: CancellationException) {

@@ -229,4 +229,21 @@ class RetimedLyricsTest {
         assertEquals(SongPrint.MAX_SEC / 60 - 1, minutes)
         assertEquals(SongPrint.MAX_SEC * SongPrint.FPS, builder.build().frames)
     }
+
+    /** Half of the search didn't come: the original may have been there, so it isn't "no words" yet. */
+    @Test
+    fun aSearchThatFailedHalfwayIsNotAnAnswer() {
+        val sped = track("s", "Song (sped up)")
+        fun ask(first: () -> List<Track>, second: () -> List<Track>): Result<Lyrics> {
+            var calls = 0
+            return runCatching {
+                RetimedLyrics({ if (calls++ == 0) first() else second() }, { Lyrics.None }, { _, _ -> null }).of(sped, Lyrics.None)
+            }
+        }
+        assertTrue(ask({ emptyList() }, { throw IOException("reset") }).exceptionOrNull() is IOException)
+        assertTrue(ask({ throw IOException("reset") }, { emptyList() }).exceptionOrNull() is IOException)
+        assertEquals(Lyrics.None, ask({ emptyList() }, { emptyList() }).getOrThrow())
+        val nothing = { throw org.schabi.newpipe.extractor.search.SearchExtractor.NothingFoundException("none") }
+        assertEquals(Lyrics.None, ask(nothing, nothing).getOrThrow())
+    }
 }

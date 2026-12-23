@@ -203,6 +203,7 @@ class LyricsTest {
         val cuts = rec("порезы на руках", "FORTUNA 812 ☆", 143.0)
         assertTrue(finds("порезы на руках", "Фортуна 812", cuts))
         assertTrue(finds("порезы на руках - fortuna 812 (slowed + reverb)", "music", cuts))
+        for (dash in listOf("-", "--", "–", "—")) assertTrue(dash, finds("Elox1m & FORTUNA 812 $dash порезы на руках (speed up)", "_burich_", cuts, 110))
         assertTrue(finds("порезы на руках (prod. maniken05) speed up ver. ☆", "фортуна⋆812, elox1m", cuts, 119))
         assertFalse(finds("порезы", "Король и Шут", cuts))
         // Nobody named: a long title and the same length are enough, a short one isn't.

@@ -398,7 +398,7 @@ object YouTube {
         var artist = uploader.removeSuffix(" - Topic")
         // Regular videos are usually titled "Artist - Title"; "Artist - Topic" channels are already clean.
         if (!uploader.endsWith(" - Topic")) {
-            val parts = title.split(" - ", " – ", " — ", limit = 2)
+            val parts = title.split(LyricsNames.dash, limit = 2)
             if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
                 artist = parts[0].trim()
                 title = parts[1].trim()

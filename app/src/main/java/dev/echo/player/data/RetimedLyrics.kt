@@ -1,5 +1,6 @@
 package dev.echo.player.data
 
+import org.schabi.newpipe.extractor.search.SearchExtractor
 import java.io.IOException
 import java.util.concurrent.CancellationException
 
@@ -61,13 +62,14 @@ class RetimedLyrics(
         val otherRecording = OTHER.findAll(track.title.lowercase()).map { it.value }.toSet()
         val seen = HashSet<String>()
         var failed: IOException? = null
-        var answered = false
         for (query in listOf("$artist $title", title).distinct()) {
             check()
             val tracks = try {
-                search(query).also { answered = true }
+                search(query)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: SearchExtractor.NothingFoundException) {
+                continue // an answer, too
             } catch (e: Exception) {
                 failed = e as? IOException ?: IOException(e)
                 continue
@@ -80,7 +82,8 @@ class RetimedLyrics(
                 yield(t)
             }
         }
-        if (!answered) failed?.let { throw it }
+        // The original may have been in the list that didn't come: not settled, so nothing to remember.
+        failed?.let { throw it }
     }
 
     private companion object {

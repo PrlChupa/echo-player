@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import dev.echo.player.data.LibraryDoc.Companion.read
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -76,6 +77,7 @@ class Library(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
+    private val damaged = File(file.absoluteFile.parentFile, file.name + ".damaged")
     private var pendingSave: Job? = null
 
     private val _favorites = MutableStateFlow<List<Track>>(emptyList())
@@ -178,7 +180,9 @@ class Library(
             val list = _favorites.value
             if (from !in list.indices || to !in list.indices || from == to) return
             _favorites.value = list.toMutableList().apply { add(to, removeAt(from)) }
-            marks = marks.copy(favoritesOrderUpdatedAt = stamp(marks.favoritesOrderUpdatedAt))
+            // Never older than what it orders, even if another device's clock runs ahead (see merge).
+            val newest = marks.favoriteAddedAt.values.maxOrNull() ?: 0
+            marks = marks.copy(favoritesOrderUpdatedAt = stamp(maxOf(marks.favoritesOrderUpdatedAt, newest)))
         }
         save()
     }
@@ -277,25 +281,31 @@ class Library(
 
     private fun load() {
         if (!file.exists()) return
-        runCatching {
-            val root = JSONObject(file.readText())
-            val doc = LibraryDoc.fromJson(root).pruned(keepSince = clock() - LibraryDoc.REMOVALS_KEPT_MS)
-            _favorites.value = doc.favorites
-            _playlists.value = doc.playlists
-            marks = doc.marks
-            val stats = root.optJSONArray("stats") ?: JSONArray()
-            _stats.value = List(stats.length()) { i ->
-                val o = stats.getJSONObject(i)
-                PlayStat(
-                    track = o.getJSONObject("track").toTrack(),
-                    plays = o.optInt("plays"),
-                    skips = o.optInt("skips"),
-                    lastPlayed = o.optLong("lastPlayed"),
-                )
-            }.associateBy { it.track.id }
-            val months = root.optJSONArray("months") ?: JSONArray()
-            _months.value = List(months.length()) { months.getJSONObject(it).toMonth() }.sortedByDescending { it.month }
+        runCatching { read(skipBad = false) }.onFailure {
+            // Damaged: kept aside as it was, before a save puts what could be read in its place.
+            runCatching { Files.copy(file.toPath(), damaged.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+            runCatching { read(skipBad = true) }
         }
+    }
+
+    /** Fills in everything from the file, or nothing if it throws. */
+    private fun read(skipBad: Boolean) {
+        val root = JSONObject(file.readText())
+        val doc = LibraryDoc.fromJson(root, skipBad).pruned(keepSince = clock() - LibraryDoc.REMOVALS_KEPT_MS)
+        val stats = root.optJSONArray("stats").read(skipBad) { o ->
+            PlayStat(
+                track = o.getJSONObject("track").toTrack(),
+                plays = o.optInt("plays"),
+                skips = o.optInt("skips"),
+                lastPlayed = o.optLong("lastPlayed"),
+            )
+        }
+        val months = root.optJSONArray("months").read(skipBad) { it.toMonth(skipBad) }
+        _favorites.value = doc.favorites
+        _playlists.value = doc.playlists
+        marks = doc.marks
+        _stats.value = stats.associateBy { it.track.id }
+        _months.value = months.sortedByDescending { it.month }
     }
 
     private fun save() {
@@ -364,14 +374,12 @@ private fun MonthStats.toJson(): JSONObject = JSONObject()
         JSONObject().put("track", it.track.toJson()).put("heard", it.heardMs).put("plays", it.plays)
     }))
 
-private fun JSONObject.toMonth(): MonthStats {
+private fun JSONObject.toMonth(skipBad: Boolean): MonthStats {
     val month = YearMonth.parse(getString("month"))
-    val list = optJSONArray("tracks") ?: JSONArray()
     return MonthStats(
         month = month,
         heardMs = optLong("heard"),
-        tracks = List(list.length()) { i ->
-            val o = list.getJSONObject(i)
+        tracks = optJSONArray("tracks").read(skipBad) { o ->
             MonthTrack(o.getJSONObject("track").toTrack(), o.optLong("heard"), o.optInt("plays"))
         }.associateBy { it.track.id },
         since = optString("since").takeIf { it.isNotEmpty() }?.let(LocalDate::parse) ?: month.atDay(1),

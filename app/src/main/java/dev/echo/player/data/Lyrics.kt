@@ -154,7 +154,7 @@ data class LyricsQuery(val title: String, val artist: String) {
             var a = LyricsNames.cleanArtist(artist)
             var t = LyricsNames.cleanTitle(title)
             // "Artist - Title" left in the title (a "Topic" channel, or an uploader's own naming).
-            val parts = t.split(" - ", " – ", " — ", limit = 2).map { it.trim() }
+            val parts = t.split(LyricsNames.dash, limit = 2).map { it.trim() }
             if (parts.size == 2 && parts[0].isNotEmpty() && parts[1].isNotEmpty()) {
                 val left = LyricsNames.normalize(parts[0])
                 val known = LyricsNames.normalize(a)
@@ -178,7 +178,7 @@ data class LyricsQuery(val title: String, val artist: String) {
             val channel = LyricsNames.cleanArtist(artist)
             val out = mutableListOf(first)
             for (part in title.split("|", "//").map { LyricsNames.cleanTitle(it) }.filter { it.isNotBlank() }.take(3)) {
-                val sides = part.split(" - ", " – ", " — ", limit = 2).map { it.trim() }
+                val sides = part.split(LyricsNames.dash, limit = 2).map { it.trim() }
                 if (sides.size == 2 && sides.all { it.isNotEmpty() }) {
                     out += LyricsQuery(LyricsNames.cleanTitle(sides[1]), LyricsNames.cleanArtist(sides[0]))
                     out += LyricsQuery(LyricsNames.cleanTitle(sides[0]), LyricsNames.cleanArtist(sides[1]))
@@ -192,6 +192,8 @@ data class LyricsQuery(val title: String, val artist: String) {
 }
 
 internal object LyricsNames {
+    /** Between the artist and the title, as people type it: "-", "--", "–", "—". */
+    val dash = Regex("""\s(?:-{1,3}|–|—)\s""")
     private const val NOISE = "official|video|audio|lyric|lyrics|visuali[sz]er|\\bmv\\b|m/v|\\bhd\\b|\\bhq\\b|\\b4k\\b|" +
         "remaster|sp(?:e|ee)d[ -]?up|slowed|спид[ -]?ап|слоу?ед|ускоренн|замедленн|reverb|nightcore|bass ?boosted|explicit|clean version|color coded|клип|текст|видео|премьера|\\bprod\\b|\\bfeat\\b|\\bft\\b|\\bwith\\b"
     /** A bracketed part that is about the upload, not the song: "(Official Video)", "[Lyrics]". */
@@ -386,7 +388,7 @@ object LyricsMatch {
 
     /** "Кино - Кукушка" by Кино is "Кукушка": some entries repeat the artist in the title. */
     private fun ownTitle(c: LrcRecord): String {
-        val parts = c.trackName.split(" - ", " – ", " — ", limit = 2)
+        val parts = c.trackName.split(LyricsNames.dash, limit = 2)
         return if (parts.size == 2 && LyricsNames.normalize(parts[0]) == LyricsNames.normalize(c.artistName)) parts[1] else c.trackName
     }
 }

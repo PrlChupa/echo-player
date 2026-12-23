@@ -113,6 +113,7 @@ class Wave(
 
     /** Builds the next stretch of the wave. Network-bound: several mixes are fetched in parallel. */
     suspend fun nextBatch(size: Int = 20): List<Track> {
+        val started = generation.get()
         val from = _from.value
         val seeds = if (from != null) pickSeedsNear(from, SEEDS_PER_BATCH) else pickSeeds(SEEDS_PER_BATCH)
         if (seeds.isEmpty()) return emptyList()
@@ -132,6 +133,7 @@ class Wave(
         val disliked = dislikedIds()
         val batch = mutableListOf<Track>()
         synchronized(lock) {
+            if (generation.get() != started) return emptyList()
             val iterators = mixes.map { it.iterator() }
             while (batch.size < size && iterators.any { it.hasNext() }) {
                 for (it in iterators) {

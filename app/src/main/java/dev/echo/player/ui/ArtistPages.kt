@@ -128,6 +128,7 @@ fun ArtistPages(
         label = "artist",
     ) { place ->
         if (place == null) return@AnimatedContent
+        CoversScenes(SceneLayer.Artist)
         // Here, not above: added when a page opens, it comes before the handlers of the tab under it.
         // Not while sliding away, or it would swallow a second quick "back".
         BackHandler(enabled = backEnabled && place.id == trail.top?.id) {
@@ -135,9 +136,9 @@ fun ArtistPages(
             onTrail(trail.back())
         }
         states.SaveableStateProvider(place.id) {
-            // Opaque over the tab, yet your own picture shows here too.
+            // Opaque over the tab, yet your own picture or the theme's scene shows here too.
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
-                Backdrop()
+                Backdrop(SceneLayer.Artist)
                 val songs = SongContext(vm, player, playingId, playing, favoriteIds, downloads, actions, say)
                 when (place) {
                     is Place.Artist -> ArtistScreen(

@@ -173,6 +173,10 @@ abstract class Strings {
     abstract val importClose: String
     // endregion import
     // region backdrop
+    abstract val liveBackground: String
+    abstract val liveBackgroundHint: String
+    /** The other side of [crossfadeOff]. */
+    abstract val switchOn: String
     abstract val backdropTitle: String
     abstract val backdropHint: String
     abstract val backdropChoose: String

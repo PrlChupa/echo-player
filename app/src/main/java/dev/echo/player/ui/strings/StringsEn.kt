@@ -166,6 +166,9 @@ object EnStrings : Strings() {
     override val importClose = "Done"
     // endregion import
     // region backdrop
+    override val liveBackground = "Living background"
+    override val liveBackgroundHint = "Stars, fireflies, petals: for the colour themes. Rests in battery saver mode"
+    override val switchOn = "On"
     override val backdropTitle = "Background"
     override val backdropHint = "Your own picture behind the app"
     override val backdropChoose = "Choose…"

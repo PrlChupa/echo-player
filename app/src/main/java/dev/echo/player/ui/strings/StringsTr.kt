@@ -166,6 +166,9 @@ object TrStrings : Strings() {
     override val importClose = "Tamam"
     // endregion import
     // region backdrop
+    override val liveBackground = "Canlı arka plan"
+    override val liveBackgroundHint = "Yıldızlar, ateş böcekleri, yapraklar: renkli temalarda. Pil tasarrufu modunda durur"
+    override val switchOn = "Açık"
     override val backdropTitle = "Arka plan"
     override val backdropHint = "Uygulamanın arkasında kendi resminiz"
     override val backdropChoose = "Seç…"

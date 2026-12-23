@@ -146,7 +146,7 @@ class Palette(
                 hairline = text.copy(alpha = if (light) 0.14f else 0.10f),
                 text = text,
                 textSecondary = step(if (light) 0.84f else 0.74f),
-                textMuted = step(if (light) 0.72f else 0.55f),
+                textMuted = step(if (light) 0.72f else 0.63f),
                 error = if (light) Color(0xFFB92A22) else Color(0xFFF0837C),
                 bright = if (light) lerp(text, Color.Black, 0.5f) else Color.White,
                 // Denser than the neutral glass: the covers under it are as bright (or dark) as the text.

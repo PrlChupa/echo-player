@@ -166,6 +166,9 @@ object PtStrings : Strings() {
     override val importClose = "Concluído"
     // endregion import
     // region backdrop
+    override val liveBackground = "Fundo vivo"
+    override val liveBackgroundHint = "Estrelas, vaga-lumes, pétalas: nos temas de cor. Pausa no modo de economia de bateria"
+    override val switchOn = "Sim"
     override val backdropTitle = "Fundo"
     override val backdropHint = "Uma imagem sua atrás do app"
     override val backdropChoose = "Escolher…"

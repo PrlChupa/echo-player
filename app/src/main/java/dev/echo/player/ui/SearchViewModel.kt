@@ -53,7 +53,7 @@ internal object Suggestions {
      */
     fun instant(mine: List<String>, previous: List<Suggestion>, q: String): List<Suggestion> =
         mine.map { Suggestion(it, mine = true) } +
-            previous.filter { !it.mine && it.text.startsWith(q, ignoreCase = true) && it.text !in mine }
+            previous.filter { !it.mine && it.text.startsWith(q, ignoreCase = true) && mine.none { m -> m.equals(it.text, ignoreCase = true) } }
 
     /** Past searches first, then YouTube's without repeats of them or of the typed text. */
     fun merge(mine: List<String>, theirs: List<String>, q: String): List<Suggestion> {

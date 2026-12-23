@@ -9,6 +9,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.net.URLDecoder
 
@@ -89,7 +91,10 @@ class Login(
             val verifier = Pkce.verifier()
             // Kept before the browser opens, so the answer can't come back to nobody.
             pending.verifier = verifier
-            _step.value = first(Pkce.challenge(verifier))
+            val next = first(Pkce.challenge(verifier))
+            // The request can't be interrupted: another sign-in may have started while it was running.
+            currentCoroutineContext().ensureActive()
+            _step.value = next
         }
     }
 
@@ -103,6 +108,8 @@ class Login(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Failed after it was cancelled: what is on screen belongs to the next sign-in.
+                ensureActive()
                 onError(e)
                 _step.value = Step.Failed(
                     when (e) {
@@ -141,6 +148,7 @@ class Login(
         }
 
         // The (String, Charset) overload needs Android 13; this one works everywhere.
-        private fun decode(s: String): String = URLDecoder.decode(s, "UTF-8")
+        // Any page can open this address, so a broken "%" in it is taken as it is instead of crashing.
+        private fun decode(s: String): String = runCatching { URLDecoder.decode(s, "UTF-8") }.getOrDefault(s)
     }
 }

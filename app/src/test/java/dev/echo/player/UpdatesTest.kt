@@ -346,4 +346,18 @@ class UpdatesTest {
         withTimeout(30_000) { job.await() }
         assertArrayEquals(apk, launched.single().readBytes())
     }
+
+    @Test
+    fun aFailedDownloadStaysOnOfferWhenTheNextCheckFailsToo() = runBlocking {
+        val u = updater()
+        val release = u.offered()
+        cutAt = 1
+        u.install(release)
+        assertTrue(u.status.value is UpdateStatus.Failed)
+        // Neither the API nor the pages lead to a release.
+        apiCode = 500
+        tag = "junk"
+        assertTrue(u.check() is UpdateStatus.Failed)
+        assertEquals(UpdateStatus.CheckFailed, u.check(manual = true))
+    }
 }

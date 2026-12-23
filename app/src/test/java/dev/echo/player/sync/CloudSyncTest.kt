@@ -29,6 +29,7 @@ class CloudSyncTest {
         var tokenNumber = 0
         val validTokens = HashSet<String>()
         var refreshWorks = true
+        var refreshStatus = 400
         /** Another device saves right before this one's first save attempt. */
         var raceOnce: LibraryDoc? = null
         var saves = 0
@@ -60,7 +61,7 @@ class CloudSyncTest {
 
         override fun refresh(refreshToken: String): Session {
             if (offline) throw IOException("offline")
-            if (!refreshWorks) throw CloudException(400, "Invalid Refresh Token")
+            if (!refreshWorks) throw CloudException(refreshStatus, "Invalid Refresh Token")
             return session()
         }
 
@@ -335,5 +336,18 @@ class CloudSyncTest {
         val fetches = cloud.fetches
         sync.syncNow()
         assertEquals(fetches, cloud.fetches)
+    }
+
+    /** "Too many requests" says nothing about the sign-in: only a refusal of the token itself ends it. */
+    @Test
+    fun aRateLimitedRenewalDoesNotSignOut() = runBlocking {
+        for ((status, stays) in listOf(429 to true, 408 to true, 503 to true, 400 to false, 401 to false)) {
+            val cloud = FakeCloud().apply { refreshWorks = false; refreshStatus = status }
+            val store = MemoryStore(Session("old", "r", 0, "u", null))
+            val sync = CloudSync(Library(tempFile("pc.json")), cloud, store, scope)
+            sync.syncNow()
+            assertEquals("$status", stays, sync.account.value is Account.SignedIn)
+            assertEquals("$status", stays, store.session != null)
+        }
     }
 }

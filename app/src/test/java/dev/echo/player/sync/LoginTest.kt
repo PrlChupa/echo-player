@@ -225,4 +225,40 @@ class LoginTest {
         login.withEmail("me@example.com")
         waitFor { login.step.value == Login.Step.Failed(S.noConnection) }
     }
+
+    /** Any page can open Echo's address, whatever it writes in it. */
+    @Test
+    fun aBrokenReturnAddressDoesNotCrash() {
+        val login = Login(CloudSync(library(), FakeCloud(), MemoryStore(), scope), supabase, scope, MemoryPending(), browse = {})
+        assertTrue(login.handle("${Login.REDIRECT}?code=%"))
+        assertEquals(mapOf("code" to "%zz"), Login.callbackParams("${Login.REDIRECT}?code=%zz"))
+    }
+
+    /** The mail's answer comes after another way to sign in was picked: good or bad, it no longer matters. */
+    @Test
+    fun aLateMailAnswerLeavesTheNewerSignInAlone() {
+        for (code in listOf(200, 500)) {
+            val asked = java.util.concurrent.CountDownLatch(1)
+            val go = java.util.concurrent.CountDownLatch(1)
+            val done = java.util.concurrent.CountDownLatch(1)
+            val slow = OkHttpClient.Builder().addInterceptor { chain ->
+                asked.countDown()
+                go.await()
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("-").body("{}".toResponseBody()).build()
+            }.eventListener(object : okhttp3.EventListener() {
+                override fun callEnd(call: okhttp3.Call) = done.countDown()
+                override fun callFailed(call: okhttp3.Call, ioe: IOException) = done.countDown()
+            }).build()
+            val server = Supabase(slow, url = "https://example.supabase.co", key = "public")
+            val login = Login(CloudSync(library(), FakeCloud(), MemoryStore(), scope), server, scope, MemoryPending(), browse = {})
+            login.withEmail("me@example.com")
+            asked.await()
+            login.withGitHub()
+            waitFor { login.step.value == Login.Step.InBrowser }
+            go.countDown()
+            done.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            Thread.sleep(200)
+            assertEquals(Login.Step.InBrowser, login.step.value)
+        }
+    }
 }

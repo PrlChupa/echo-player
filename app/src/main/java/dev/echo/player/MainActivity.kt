@@ -98,6 +98,10 @@ import dev.echo.player.ui.ListenScreen
 import dev.echo.player.ui.MixScreen
 import dev.echo.player.ui.LocalBottomInset
 import dev.echo.player.ui.Backdrop
+import dev.echo.player.ui.CoversScenes
+import dev.echo.player.ui.PlayerCoversScenes
+import dev.echo.player.ui.SceneClock
+import dev.echo.player.ui.SceneLayer
 import dev.echo.player.ui.LocalHaze
 import dev.echo.player.ui.CapsuleButton
 import dev.echo.player.ui.EchoDialog
@@ -325,6 +329,7 @@ private fun AppRoot(
     val chromeHeight = 64.dp + 8.dp + (if (ps.current != null) 64.dp + 8.dp else 0.dp)
     val bottomInset by animateDpAsState(chromeHeight + navBar + 8.dp, Motion.smooth(), label = "inset")
 
+    SceneClock(dialog = dialogs.isOpen)
     CompositionLocalProvider(LocalHaze provides haze, LocalBottomInset provides bottomInset, LocalDialogs provides dialogs) {
         Box(Modifier.fillMaxSize()) {
             Box(
@@ -358,9 +363,9 @@ private fun AppRoot(
                             .hazeSource(haze)
                             .background(Ink.Background),
                     ) {
-                        // Your own picture, if chosen: under the tabs and inside the glass's source,
+                        // Your own picture or the theme's scene: under the tabs and inside the glass's source,
                         // so the mini-player and the tab bar blur it like the rest.
-                        Backdrop()
+                        Backdrop(SceneLayer.Tabs)
                         Box(Modifier.fillMaxSize().statusBarsPadding()) {
                             AnimatedContent(
                                 targetState = tab,
@@ -490,6 +495,7 @@ private fun AppRoot(
                 }
 
                 if (ps.current != null && sheet.visible) {
+                    PlayerCoversScenes(sheet)
                     // Added as the player shows, so it comes before the handlers of the pages under it.
                     BackHandler(enabled = sheet.isOpen) {
                         Journal.log("назад: сворачиваю плеер")
@@ -528,6 +534,7 @@ private fun AppRoot(
                     },
                     label = "page",
                 ) { shown ->
+                    if (shown != null) CoversScenes(SceneLayer.Page)
                     when (shown) {
                         Page.Profile -> ProfileScreen(
                             onBack = { page = null },

@@ -204,10 +204,12 @@ private fun backdropBitmap(): State<ImageBitmap?> {
 /**
  * Your own picture, if you chose one in Settings, filling the space center-cropped, with a veil in
  * the theme's color so text reads on any photo. Its own layer: drawn once, then scrolling over it
- * reuses the drawing instead of scaling a big bitmap every frame. Nothing at all when plain.
+ * reuses the drawing instead of scaling a big bitmap every frame. Without a picture, the living scene
+ * of a colour theme (see Scenery.kt), unless something opaque hides this [layer]. Nothing at all when plain.
  */
 @Composable
-fun Backdrop(modifier: Modifier = Modifier) {
+fun Backdrop(layer: SceneLayer, modifier: Modifier = Modifier) {
+    Scene(layer, modifier.fillMaxSize())
     val bitmap by backdropBitmap()
     val veil = Ink.palette.pictureVeil
     Crossfade(bitmap, modifier.fillMaxSize(), animationSpec = tween(450), label = "backdrop") { picture ->

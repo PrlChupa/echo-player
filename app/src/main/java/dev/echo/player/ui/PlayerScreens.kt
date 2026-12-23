@@ -601,6 +601,7 @@ fun FullPlayer(
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Ink.Background.copy(alpha = 0.35f), Ink.Background.copy(alpha = 0.85f)))),
         )
+        Scene(SceneLayer.Player, Modifier.fillMaxSize())
 
         Column(
             Modifier

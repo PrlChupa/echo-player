@@ -134,6 +134,7 @@ internal fun VinylPlayer(
     val spin = rememberSpin(turning = s.isPlaying && !s.isBuffering)
     Box(Modifier.fillMaxSize()) {
         Smoke(item.mediaId, spin::smoke, Modifier.fillMaxSize())
+        Scene(SceneLayer.Player, Modifier.fillMaxSize())
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val radius = minOf(maxHeight * 0.58f, maxWidth * 0.34f)
             val centerX = radius * 0.34f
@@ -237,6 +238,7 @@ internal fun VinylUpright(
         val bottom = place.bottom(centerY)
 
         Smoke(item.mediaId, spin::smoke, Modifier.fillMaxSize())
+        Scene(SceneLayer.Player, Modifier.fillMaxSize())
         Record(
             item.mediaMetadata.artworkUri,
             angle = spin::angle,
@@ -553,6 +555,8 @@ private fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
     }
     val image = picture
     val appear by animateFloatAsState(if (image != null) 1f else 0f, Motion.smooth(), label = "smoke")
+    // Thinner when a living scene shares the place: stars shouldn't drown in it.
+    val thick by animateFloatAsState(if (Scenery.shows()) 0.5f else 1f, Motion.smooth(), label = "smokeOverScene")
     val start = remember(seed) { abs(seed.hashCode() % 1000).toFloat() }
     val light = Ink.palette.light
     // A layer of its own: the smoke's every frame redraws the smoke, not the texts and buttons over it.
@@ -576,7 +580,7 @@ private fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
                 drawImage(
                     image,
                     dstSize = IntSize(image.width, image.height),
-                    alpha = alpha * appear,
+                    alpha = alpha * appear * thick,
                     // White smoke on black; on the light theme the same smoke as shade.
                     colorFilter = Ink.palette.smoke ?: if (light) SmokeShade else null,
                     filterQuality = FilterQuality.Low,

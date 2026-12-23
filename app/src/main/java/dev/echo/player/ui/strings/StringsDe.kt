@@ -166,6 +166,9 @@ object DeStrings : Strings() {
     override val importClose = "Fertig"
     // endregion import
     // region backdrop
+    override val liveBackground = "Lebendiger Hintergrund"
+    override val liveBackgroundHint = "Sterne, Glühwürmchen, Blütenblätter – für die Farbthemen. Ruht im Energiesparmodus"
+    override val switchOn = "An"
     override val backdropTitle = "Hintergrund"
     override val backdropHint = "Ein eigenes Bild hinter der App"
     override val backdropChoose = "Auswählen…"

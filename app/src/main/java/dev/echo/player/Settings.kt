@@ -10,6 +10,7 @@ import dev.echo.player.ui.Language
 import dev.echo.player.ui.Me
 import dev.echo.player.ui.PlayerLook
 import dev.echo.player.ui.PlayerStyle
+import dev.echo.player.ui.Scenery
 import dev.echo.player.ui.ThemeMode
 
 /**
@@ -24,6 +25,8 @@ object Settings {
         Ink.mode = ThemeMode.of(prefs.getString("theme", null))
         Lang.current = Language.of(prefs.getString("language", null)) ?: Language.ofSystem()
         BackdropImage.path = prefs.getString("backdrop", null)
+        // Until picked, on except on weak phones.
+        Scenery.on = if (prefs.contains("liveBackground")) prefs.getBoolean("liveBackground", true) else !Scenery.weakPhone(context)
         PlayerStyle.look = PlayerLook.of(prefs.getString("playerStyle", null))
         Me.name = prefs.getString("profileName", null).orEmpty()
         Me.avatar = prefs.getString("avatar", null)
@@ -47,6 +50,12 @@ object Settings {
     fun setTheme(context: Context, mode: ThemeMode) {
         Ink.mode = mode
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("theme", mode.name).apply()
+    }
+
+    /** The moving scenes of the colour themes (see ui/Scenery.kt). */
+    fun setLiveBackground(context: Context, on: Boolean) {
+        Scenery.on = on
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("liveBackground", on).apply()
     }
 
     /** The look of the full-screen player: a record, until the plain cover is picked. */

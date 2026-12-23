@@ -79,9 +79,10 @@ fun SettingsButton(onClick: () -> Unit) {
 @Composable
 internal fun Page(title: String, back: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onBack)
-    // Opaque over the tabs, yet your own picture shows here too: the same one, cropped the same way.
+    // Opaque over the tabs, yet your own picture or the theme's scene shows here too: the same one,
+    // cropped the same way.
     Box(Modifier.fillMaxSize().background(Ink.Background)) {
-        Backdrop()
+        Backdrop(SceneLayer.Page)
         Column(
             Modifier
                 .fillMaxSize()
@@ -151,7 +152,7 @@ internal fun Note(text: String) {
     )
 }
 
-/** Settings: the theme, your own background, the crossfade, the language, help, and which Echo this is. */
+/** Settings: the theme, its living background, your own one, the crossfade, the language, help, and which Echo this is. */
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
     val context = LocalContext.current
@@ -169,6 +170,15 @@ fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
         ColorThemes(selected = Ink.mode, onSelect = { Settings.setTheme(context, it) })
+
+        SectionTitle(S.liveBackground)
+        Segmented(
+            options = listOf(S.crossfadeOff, S.switchOn),
+            selected = if (Scenery.on) 1 else 0,
+            onSelect = { Settings.setLiveBackground(context, it == 1) },
+            modifier = Modifier.padding(horizontal = ScreenPadding),
+        )
+        Note(S.liveBackgroundHint)
 
         SectionTitle(S.backdropTitle)
         BackdropRow()

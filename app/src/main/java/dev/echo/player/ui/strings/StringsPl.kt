@@ -173,6 +173,9 @@ object PlStrings : Strings() {
     override val importClose = "Gotowe"
     // endregion import
     // region backdrop
+    override val liveBackground = "Żywe tło"
+    override val liveBackgroundHint = "Gwiazdy, świetliki, płatki — w kolorowych motywach. Zatrzymuje się w trybie oszczędzania baterii"
+    override val switchOn = "Wł."
     override val backdropTitle = "Tło"
     override val backdropHint = "Własny obraz za aplikacją"
     override val backdropChoose = "Wybierz…"

@@ -68,7 +68,7 @@ object ReleaseJson {
         val o = JSONObject(json)
         if (o.optBoolean("draft") || o.optBoolean("prerelease")) return null
         val version = AppVersionNumber.parse(o.optString("tag_name")) ?: return null
-        val page = o.optString("html_url").takeIf { it.startsWith("$RELEASES_URL/") } ?: RELEASES_URL
+        val page = o.optString("html_url").takeIf(ReleasePages::isPage) ?: RELEASES_URL
         val assets = o.optJSONArray("assets")
         val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
             .find { it.optString("name") == Updater.APK_NAME }
@@ -88,11 +88,26 @@ object ReleaseJson {
 object ReleasePages {
     const val LATEST = "$RELEASES_URL/latest"
 
+    // The account can be renamed (GitHub then leads from the old address to the new one), so the
+    // owner's name isn't looked at: only GitHub itself, the repository and what is asked of it.
+    private const val ANY_OWNER = """https://github\.com/[A-Za-z0-9-]+/echo-player/releases"""
+    private val page = Regex("$ANY_OWNER/tag/([^/?#]+)")
+    private val moved = Regex("$ANY_OWNER/latest")
+    private val file = Regex("$ANY_OWNER/download/v([0-9.]+)/${Regex.escape(Updater.APK_NAME)}")
+
+    fun isPage(url: String) = page.matches(url)
+
+    /** "Latest" under the account's new name. */
+    fun isMoved(url: String?) = url != null && moved.matches(url)
+
+    /** The APK of that very [version] in Echo's releases, over https. */
+    fun isApk(url: String, version: AppVersionNumber) = file.matchEntire(url)?.groupValues?.get(1) == version.toString()
+
     fun files(version: AppVersionNumber) = "$RELEASES_URL/expanded_assets/v$version"
 
     /** "Latest" answers with a redirect to the release's own page, whose address ends in its tag. */
     fun version(location: String?): AppVersionNumber? =
-        location?.takeIf { it.startsWith("$RELEASES_URL/tag/") }?.substringAfterLast('/')?.let(AppVersionNumber::parse)
+        location?.let(page::matchEntire)?.groupValues?.get(1)?.let(AppVersionNumber::parse)
 
     /** The checksum listed next to the APK; null if the page doesn't show one where it used to. */
     fun apkDigest(html: String, version: AppVersionNumber): String? =
@@ -193,8 +208,10 @@ class Updater(
     /** The latest release by GitHub's web pages; the checksum may be missing, then it can't be installed from here. */
     private fun readPages(client: OkHttpClient): Release? {
         fun get(url: String) = Request.Builder().url(url).header("User-Agent", userAgent).build()
-        val location = client.newBuilder().followRedirects(false).build()
-            .newCall(get(ReleasePages.LATEST)).execute().use { it.header("Location") }
+        val stay = client.newBuilder().followRedirects(false).build()
+        fun leadsTo(url: String) = stay.newCall(get(url)).execute().use { it.header("Location") }
+        val first = leadsTo(ReleasePages.LATEST)
+        val location = if (ReleasePages.isMoved(first)) leadsTo(first!!) else first
         val version = ReleasePages.version(location) ?: return null
         val page = "$RELEASES_URL/tag/v$version"
         // Nothing newer: no need for its files.
@@ -256,7 +273,7 @@ class Updater(
         val apk = release.apk
         val problem = when {
             // Only Echo's own release of that very version, over https.
-            apk == null || apk.url != "${TRUSTED_DOWNLOADS}v${release.version}/$APK_NAME" -> UpdateProblem.WrongSource
+            apk == null || !ReleasePages.isApk(apk.url, release.version) -> UpdateProblem.WrongSource
             apk.sha256 == null -> UpdateProblem.NoDigest
             else -> null
         }
@@ -366,7 +383,8 @@ class Updater(
         private const val ASK_AGAIN_MS = 4_000L
         /** What every release calls its APK. */
         const val APK_NAME = "Echo.apk"
-        const val LATEST_RELEASE_API = "https://api.github.com/repos/PrlChupa/echo-player/releases/latest"
+        /** echo-player by its number: the account's name can change and then be taken by anyone, the number can't. */
+        const val LATEST_RELEASE_API = "https://api.github.com/repositories/1492846104/releases/latest"
         const val TRUSTED_DOWNLOADS = "$RELEASES_URL/download/"
 
         /** The SHA-256 of all of [input] in hex, handing each piece read to [onRead] on the way. */

@@ -448,7 +448,7 @@ class LrcLib(
 
     companion object {
         /** LRCLIB asks clients to name themselves; no browser disguise here, unlike YouTube. */
-        const val USER_AGENT = "Echo/1.0 (+https://github.com/PrlChupa/echo-player)"
+        const val USER_AGENT = "Echo/1.0 (+https://github.com/TomiRoba/echo-player)"
 
         /** Searches for one track, at most: each is a request to a free server. */
         private const val MAX_SEARCHES = 6

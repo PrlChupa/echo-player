@@ -8,10 +8,10 @@ import dev.echo.player.ui.S
 import java.net.URLEncoder
 
 /** Where problem reports go: a new issue in the public repository, filled in by Echo. */
-const val ISSUES_URL = "https://github.com/PrlChupa/echo-player/issues/new"
+const val ISSUES_URL = "https://github.com/TomiRoba/echo-player/issues/new"
 
 /** Every published version, with its APK. */
-const val RELEASES_URL = "https://github.com/PrlChupa/echo-player/releases"
+const val RELEASES_URL = "https://github.com/TomiRoba/echo-player/releases"
 
 /** The developer's Telegram: reports can go straight to a chat with him. */
 const val TELEGRAM_USER = "TomiRoba"

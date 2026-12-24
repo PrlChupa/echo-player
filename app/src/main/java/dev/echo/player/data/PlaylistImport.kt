@@ -91,7 +91,7 @@ object ImportSources {
     /** Spotify's embed shows no more than this many tracks of a playlist. */
     const val SPOTIFY_EMBED_LIMIT = 100
     private const val YANDEX_API = "https://api.music.yandex.net"
-    private const val USER_AGENT = "Echo/1.0 (+https://github.com/PrlChupa/echo-player)"
+    private const val USER_AGENT = "Echo/1.0 (+https://github.com/TomiRoba/echo-player)"
 
     /** Blocks on the network: call off the main thread. */
     fun load(link: ImportLink, client: OkHttpClient): SourcePlaylist = when (link) {

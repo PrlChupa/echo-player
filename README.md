@@ -6,12 +6,12 @@
 
 **A black-and-white music player for Android: YouTube search, My wave, playlists and offline music.**
 
-[![Release](https://img.shields.io/github/v/release/PrlChupa/echo-player?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=release)](https://github.com/PrlChupa/echo-player/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/PrlChupa/echo-player/total?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=downloads)](https://github.com/PrlChupa/echo-player/releases)
-[![Platform](https://img.shields.io/badge/platform-Android%208%2B-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=android&logoColor=white)](https://github.com/PrlChupa/echo-player/releases/latest)
-[![Windows](https://img.shields.io/badge/Windows-echo--desktop-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=windows&logoColor=white)](https://github.com/PrlChupa/echo-desktop)
+[![Release](https://img.shields.io/github/v/release/TomiRoba/echo-player?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=release)](https://github.com/TomiRoba/echo-player/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/TomiRoba/echo-player/total?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=downloads)](https://github.com/TomiRoba/echo-player/releases)
+[![Platform](https://img.shields.io/badge/platform-Android%208%2B-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=android&logoColor=white)](https://github.com/TomiRoba/echo-player/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-echo--desktop-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=windows&logoColor=white)](https://github.com/TomiRoba/echo-desktop)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=kotlin&logoColor=white)](#how-it-works)
-[![License](https://img.shields.io/github/license/PrlChupa/echo-player?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=license)](LICENSE)
+[![License](https://img.shields.io/github/license/TomiRoba/echo-player?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=license)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-%40TomiRoba-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=telegram&logoColor=white)](https://t.me/TomiRoba)
 
 [Download](#download) • [How it looks](#how-it-looks) • [Features](#features) • [How it works](#how-it-works) • [Building](#building) • [Tests](#tests)
@@ -26,11 +26,11 @@
 
 ---
 
-No ads, and an account is optional. The Windows version lives in a separate repository, [echo-desktop](https://github.com/PrlChupa/echo-desktop).
+No ads, and an account is optional. The Windows version lives in a separate repository, [echo-desktop](https://github.com/TomiRoba/echo-desktop).
 
 ## Download
 
-**[Echo for Android, latest version](https://github.com/PrlChupa/echo-player/releases/latest)**: download `Echo.apk` to your phone and open it. Android will ask you to allow installation from this source. A new version installs over the previous one, and your favorites and playlists stay.
+**[Echo for Android, latest version](https://github.com/TomiRoba/echo-player/releases/latest)**: download `Echo.apk` to your phone and open it. Android will ask you to allow installation from this source. A new version installs over the previous one, and your favorites and playlists stay.
 
 ## How it looks
 

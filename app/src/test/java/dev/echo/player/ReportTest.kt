@@ -35,7 +35,7 @@ class ReportTest {
         val url = telegramUrl("а б&c")
         assertTrue(url.startsWith("https://t.me/TomiRoba?text="))
         assertTrue(!url.contains(" ") && !url.contains("&c"))
-        assertTrue(issueUrl("t", "b").startsWith("https://github.com/PrlChupa/echo-player/issues/new?title=t&body=b"))
+        assertTrue(issueUrl("t", "b").startsWith("https://github.com/TomiRoba/echo-player/issues/new?title=t&body=b"))
     }
 
     /** Words alone longer than the limit are cut, with a mark that they were; the log and the crash go first. */

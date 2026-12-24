@@ -38,6 +38,8 @@ class UpdatesTest {
     private var tag = "v1.0.40"
     private var digest: String? = "sha256:" + Updater.sha256(apk.inputStream())
     private var url: String? = null
+    /** The account's new name, once it was renamed. */
+    private var movedTo: String? = null
     private var apiCode = 200
     @Volatile private var slow = false
     /** The connection ends after this many bytes, though more were promised. */
@@ -63,6 +65,10 @@ class UpdatesTest {
                 request.header("If-None-Match") == "\"$tag\"" -> answer(304).body("".toResponseBody()).build()
                 else -> answer(200).header("ETag", "\"$tag\"").body(releaseJson().toResponseBody()).build()
             }
+        } else if (movedTo != null && request.url.toString() == ReleasePages.LATEST) {
+            answer(301).header("Location", "https://github.com/$movedTo/echo-player/releases/latest").body("".toResponseBody()).build()
+        } else if (movedTo != null && request.url.toString() == "https://github.com/$movedTo/echo-player/releases/latest") {
+            answer(302).header("Location", "https://github.com/$movedTo/echo-player/releases/tag/$tag").body("".toResponseBody()).build()
         } else if (request.url.toString() == ReleasePages.LATEST) {
             answer(302).header("Location", "$RELEASES_URL/tag/$tag").body("".toResponseBody()).build()
         } else if ("/expanded_assets/" in request.url.toString()) {
@@ -91,7 +97,7 @@ class UpdatesTest {
     /** How GitHub's page lists a release's files, shortened; another file stands before and after ours. */
     private fun filesPage(): String {
         fun row(name: String, sum: String?) =
-            """<li><a href="/PrlChupa/echo-player/releases/download/$tag/$name" rel="nofollow"><span>$name</span></a>""" +
+            """<li><a href="/TomiRoba/echo-player/releases/download/$tag/$name" rel="nofollow"><span>$name</span></a>""" +
                 (sum?.let { """<span class="Truncate-text">$it</span><clipboard-copy value="$it">""" } ?: "") + "</li>"
         return row("a.txt", "sha256:" + "1".repeat(64)) + row("Echo.apk", digest) + row("z.txt", "sha256:" + "2".repeat(64))
     }
@@ -345,6 +351,35 @@ class UpdatesTest {
         slow = false
         withTimeout(30_000) { job.await() }
         assertArrayEquals(apk, launched.single().readBytes())
+    }
+
+    @Test
+    fun aRenamedAccountStillUpdates() = runBlocking {
+        for (api in listOf(200, 403)) {
+            launched.clear()
+            dir.listFiles()?.forEach { it.delete() }
+            apiCode = api
+            movedTo = "New-Name1"
+            url = "https://github.com/$movedTo/echo-player/releases/download/$tag/Echo.apk"
+            val u = updater()
+            u.installLatest(u.offered())
+            assertEquals("API $api", "Echo-1.0.40.apk", launched.single().name)
+        }
+    }
+
+    @Test
+    fun onlyEchosOwnFileOfThatVersionIsTrusted() {
+        val v = AppVersionNumber.parse("1.0.40")!!
+        assertTrue(ReleasePages.isApk("$RELEASES_URL/download/v1.0.40/Echo.apk", v))
+        listOf(
+            "http://github.com/a/echo-player/releases/download/v1.0.40/Echo.apk",
+            "https://github.com.evil.example/a/echo-player/releases/download/v1.0.40/Echo.apk",
+            "https://github.com/a/other/releases/download/v1.0.40/Echo.apk",
+            "https://github.com/a/b/echo-player/releases/download/v1.0.40/Echo.apk",
+            "https://github.com/a/echo-player/releases/download/v1.0.41/Echo.apk",
+            "https://github.com/a/echo-player/releases/download/v1.0.40/Echo.apk?x",
+            "https://github.com/a/echo-player/releases/download/v1.0.40/Other.apk",
+        ).forEach { assertFalse(it, ReleasePages.isApk(it, v)) }
     }
 
     @Test

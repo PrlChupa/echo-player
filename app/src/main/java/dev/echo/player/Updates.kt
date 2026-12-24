@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +30,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 /** "1.0.10" as numbers, so 1.0.9 < 1.0.10. */
 data class AppVersionNumber(val parts: List<Int>) : Comparable<AppVersionNumber> {
@@ -180,39 +182,39 @@ class Updater(
         next
     }
 
-    private fun fetchLatest(): Release? {
+    private fun fetchLatest(client: OkHttpClient = http): Release? {
         if (now() >= quietUntil) {
-            val release = askApi()
+            val release = askApi(client)
             if (now() >= quietUntil) return release
         }
-        return readPages()
+        return readPages(client)
     }
 
     /** The latest release by GitHub's web pages; the checksum may be missing, then it can't be installed from here. */
-    private fun readPages(): Release? {
+    private fun readPages(client: OkHttpClient): Release? {
         fun get(url: String) = Request.Builder().url(url).header("User-Agent", userAgent).build()
-        val location = http.newBuilder().followRedirects(false).build()
+        val location = client.newBuilder().followRedirects(false).build()
             .newCall(get(ReleasePages.LATEST)).execute().use { it.header("Location") }
         val version = ReleasePages.version(location) ?: return null
         val page = "$RELEASES_URL/tag/v$version"
         // Nothing newer: no need for its files.
         if (current == null || version <= current) return Release(version, page, null)
         val digest = runCatching {
-            http.newCall(get(ReleasePages.files(version))).execute().use {
+            client.newCall(get(ReleasePages.files(version))).execute().use {
                 if (it.isSuccessful) ReleasePages.apkDigest(it.body.string(), version) else null
             }
         }.getOrNull()
         return Release(version, page, ReleaseAsset("${TRUSTED_DOWNLOADS}v$version/$APK_NAME", -1, digest))
     }
 
-    private fun askApi(): Release? {
+    private fun askApi(client: OkHttpClient): Release? {
         val request = Request.Builder().url(LATEST_RELEASE_API)
             .header("User-Agent", userAgent)
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
             .apply { etag?.let { header("If-None-Match", it) } }
             .build()
-        http.newCall(request).execute().use { response ->
+        client.newCall(request).execute().use { response ->
             if (response.code == 304) return lastRelease
             if (response.code == 403 || response.code == 429) {
                 val reset = response.header("X-RateLimit-Reset")?.toLongOrNull()?.times(1000)
@@ -226,6 +228,22 @@ class Updater(
             lastRelease = release
             return release
         }
+    }
+
+    /**
+     * "Update" was pressed on [offered]. The notice may be hours old and a newer version out since:
+     * GitHub is asked once more, and the newest is installed at once, never one version after
+     * another. If GitHub doesn't answer soon, or the newest can't be checked, it's [offered].
+     */
+    suspend fun installLatest(offered: Release) = withContext(Dispatchers.IO) {
+        // Shows that the press was taken, and keeps a check from changing the offer meanwhile.
+        _status.value = UpdateStatus.Downloading(offered, 0, offered.apk?.size ?: -1)
+        val quick = http.newBuilder().callTimeout(ASK_AGAIN_MS, TimeUnit.MILLISECONDS).build()
+        val newest = runCatching { fetchLatest(quick) }.getOrNull()
+            ?.takeIf { it.version > offered.version && it.apk?.sha256 != null }
+        if (!isActive) _status.value = UpdateStatus.Available(newest ?: offered)
+        ensureActive()
+        install(newest ?: offered)
     }
 
     /**
@@ -344,6 +362,8 @@ class Updater(
     }
 
     companion object {
+        /** How long a press on "Update" may wait for GitHub's word on a newer version. */
+        private const val ASK_AGAIN_MS = 4_000L
         /** What every release calls its APK. */
         const val APK_NAME = "Echo.apk"
         const val LATEST_RELEASE_API = "https://api.github.com/repos/PrlChupa/echo-player/releases/latest"
@@ -442,7 +462,7 @@ object Updates {
 
     fun install(release: Release) {
         if (job?.isActive == true) return
-        job = scope.launch { updater.install(release) }
+        job = scope.launch { updater.installLatest(release) }
     }
 
     fun cancel() {

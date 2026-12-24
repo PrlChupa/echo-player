@@ -1,7 +1,6 @@
 package dev.echo.player.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,20 +45,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectableGroup
 import kotlinx.coroutines.delay
 import kotlin.math.asin
 import androidx.compose.ui.geometry.Size
@@ -68,7 +60,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -454,61 +445,6 @@ fun SectionTitle(text: String) {
 
 // ---------------------------------------------------------------- Mine
 
-/** iOS-style segmented control: the thumb slides with a spring. */
-@Composable
-fun Segmented(
-    options: List<String>,
-    /** Outside the options (-1) when none of them is the choice: then there is no thumb. */
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    height: Dp = 36.dp,
-) {
-    BoxWithConstraints(
-        modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Ink.Surface)
-            .padding(2.dp)
-            .selectableGroup(),
-    ) {
-        val width = maxWidth / options.size
-        val thumbX by animateDpAsState(width * selected.coerceAtLeast(0), Motion.sheet(), label = "segment")
-        if (selected in options.indices) Box(
-            Modifier
-                .offset(x = thumbX)
-                .width(width)
-                .fillMaxSize()
-                .clip(RoundedCornerShape(8.dp))
-                .background(Ink.SurfaceHighest),
-        )
-        Row(Modifier.fillMaxSize()) {
-            options.forEachIndexed { i, label ->
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .semantics(mergeDescendants = true) {
-                            role = Role.RadioButton
-                            this.selected = i == selected
-                        }
-                        .tappable(pressed = 0.97f) { onSelect(i) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = if (i == selected) Ink.Text else Ink.TextSecondary,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** Up to four covers in a 2×2 grid, one cover alone, or a quiet glyph when empty. */
 @Composable
 fun PlaylistCover(playlist: Playlist, size: Dp, modifier: Modifier = Modifier) {
@@ -611,23 +547,12 @@ private fun MineOverview(
     onDownloadAll: (List<Track>) -> Unit,
     onMoveFavorite: (Int, Int) -> Unit,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
     val favoriteIds = remember(favorites) { favorites.map { it.id }.toSet() }
     val downloaded = remember(downloads) { downloads.values.map { it.track } }
 
     Column(Modifier.fillMaxSize()) {
         LargeTitle(S.navMine)
-        Segmented(
-            options = listOf(S.playlists, S.favorites, S.downloaded),
-            selected = tab,
-            onSelect = { tab = it },
-            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
-        )
-        AnimatedContent(
-            targetState = tab,
-            transitionSpec = { fadeIn(Motion.quick()) togetherWith fadeOut(Motion.quick()) },
-            label = "mineTab",
-        ) { t ->
+        SwipeSections(listOf(S.playlists, S.favorites, S.downloaded)) { t ->
             when (t) {
                 0 -> LazyVerticalGrid(
                     columns = GridCells.Fixed(2),

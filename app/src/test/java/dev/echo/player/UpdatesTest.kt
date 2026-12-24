@@ -60,8 +60,8 @@ class UpdatesTest {
         if (request.url.toString() == Updater.LATEST_RELEASE_API) {
             when {
                 apiCode != 200 -> answer(apiCode).apply { retryAfter?.let { header("Retry-After", it) } }.body("".toResponseBody()).build()
-                request.header("If-None-Match") == "\"tag-1\"" -> answer(304).body("".toResponseBody()).build()
-                else -> answer(200).header("ETag", "\"tag-1\"").body(releaseJson().toResponseBody()).build()
+                request.header("If-None-Match") == "\"$tag\"" -> answer(304).body("".toResponseBody()).build()
+                else -> answer(200).header("ETag", "\"$tag\"").body(releaseJson().toResponseBody()).build()
             }
         } else if (request.url.toString() == ReleasePages.LATEST) {
             answer(302).header("Location", "$RELEASES_URL/tag/$tag").body("".toResponseBody()).build()
@@ -170,7 +170,7 @@ class UpdatesTest {
         val u = updater()
         u.check()
         assertTrue(u.check() is UpdateStatus.Available)
-        assertEquals("\"tag-1\"", requests.last().header("If-None-Match"))
+        assertEquals("\"v1.0.40\"", requests.last().header("If-None-Match"))
     }
 
     @Test
@@ -345,6 +345,52 @@ class UpdatesTest {
         slow = false
         withTimeout(30_000) { job.await() }
         assertArrayEquals(apk, launched.single().readBytes())
+    }
+
+    @Test
+    fun severalVersionsBehindGoesStraightToTheNewest() = runBlocking {
+        val u = updater(current = "1.0.27")
+        tag = "v1.0.31"
+        u.installLatest(u.offered())
+        assertEquals("Echo-1.0.31.apk", launched.single().name)
+        assertEquals(1, downloads())
+    }
+
+    @Test
+    fun aVersionReleasedAfterTheNoticeIsInstalledInstead() = runBlocking {
+        for (api in listOf(200, 403)) {
+            launched.clear()
+            requests.clear()
+            dir.listFiles()?.forEach { it.delete() }
+            tag = "v1.0.40"
+            apiCode = api
+            val u = updater()
+            val offered = u.offered()
+            tag = "v1.0.43"
+            u.installLatest(offered)
+            assertEquals("Echo-1.0.43.apk", launched.single().name)
+            assertEquals(1, downloads())
+            assertEquals("1.0.43", (u.status.value as UpdateStatus.Available).release.version.toString())
+        }
+    }
+
+    @Test
+    fun theOfferedVersionIsInstalledWhenNothingBetterIsKnown() = runBlocking {
+        // GitHub doesn't answer; the newer one has no checksum; "latest" went back to an older one.
+        val changes = listOf<() -> Unit>({ apiCode = 500 }, { tag = "v1.0.41"; digest = null }, { tag = "v1.0.38" })
+        val good = digest
+        for (change in changes) {
+            launched.clear()
+            dir.listFiles()?.forEach { it.delete() }
+            tag = "v1.0.40"
+            digest = good
+            apiCode = 200
+            val u = updater()
+            val offered = u.offered()
+            change()
+            u.installLatest(offered)
+            assertEquals("Echo-1.0.40.apk", launched.single().name)
+        }
     }
 
     @Test

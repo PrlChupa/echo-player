@@ -82,7 +82,7 @@ class EchoApp : Application() {
     val library by lazy { Library(File(filesDir, "library.json")) }
     val wave by lazy { Wave(library) }
 
-    /** "Твои миксы": five mixes a day of what is listened to, remade at each start and every hour. */
+    /** "Your mixes": five mixes a day of what is listened to, remade at each start and every hour. */
     val mixes by lazy { MixStore(File(filesDir, "mixes.json"), library) }
 
     /** Stops the music by itself; here, so it goes on counting with the screen closed. */

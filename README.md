@@ -4,8 +4,6 @@
 
 # Echo
 
-English | [Русский](README.ru.md)
-
 **A black-and-white music player for Android: YouTube search, My wave, playlists and offline music.**
 
 [![Release](https://img.shields.io/github/v/release/PrlChupa/echo-player?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=release)](https://github.com/PrlChupa/echo-player/releases/latest)
@@ -17,6 +15,12 @@ English | [Русский](README.ru.md)
 [![Telegram](https://img.shields.io/badge/Telegram-%40TomiRoba-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=telegram&logoColor=white)](https://t.me/TomiRoba)
 
 [Download](#download) • [How it looks](#how-it-looks) • [Features](#features) • [How it works](#how-it-works) • [Building](#building) • [Tests](#tests)
+
+[![Echo in 41 seconds: click to watch with sound](docs/promo.webp)](docs/promo.mp4)
+
+**[Watch the film with sound](docs/promo.mp4)** (41 seconds)
+
+<sub>Music: ["Future Bass - Stellar Echo"](https://freemusicarchive.org/music/aurosonmusic/single/future-bass-stellar-echo/) by AurosonMusic, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), excerpt, edited and mixed with sound effects. The interface is redrawn from the app's code; the songs and artists are invented.</sub>
 
 </div>
 

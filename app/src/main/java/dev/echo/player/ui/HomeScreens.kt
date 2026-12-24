@@ -339,14 +339,14 @@ fun ListenScreen(
     onOpenSettings: () -> Unit,
     onOpenProfile: () -> Unit,
     showWaveHint: Boolean = true,
-    /** "Твои миксы" under the wave card; none while there is no store (or too little history). */
+    /** "Your mixes" under the wave card; none while there is no store (or too little history). */
     mixes: MixStore? = null,
     onOpenMix: (Int) -> Unit = {},
 ) {
     val recent = remember(stats) {
         stats.values.sortedByDescending { it.lastPlayed }.filter { it.plays > 0 }.take(12).map { it.track }
     }
-    // A track's wave isn't "Моя волна": the card offers to start that.
+    // A track's wave isn't "My wave": the card offers to start that.
     val myWave = player.waveActive && player.waveFrom == null
     val wavePlaying = myWave && player.isPlaying
 

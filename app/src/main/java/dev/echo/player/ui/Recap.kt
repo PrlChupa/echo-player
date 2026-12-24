@@ -91,7 +91,7 @@ private val MonthNames = mapOf(
     "tr" to "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık",
 ).mapValues { it.value.split(" ") }
 
-/** "Декабрь 2026", in the language of the moment. */
+/** "December 2026", in the language of the moment. */
 internal fun monthTitle(month: YearMonth, language: String = Lang.current.code): String = when (language) {
     "ja", "zh" -> "${month.year}年${month.monthValue}月"
     "ko" -> "${month.year}년 ${month.monthValue}월"

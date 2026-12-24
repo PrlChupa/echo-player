@@ -252,7 +252,7 @@ fun EchoDialog(
     DisposableEffect(host) { onDispose { host.hide(owner) } }
 }
 
-/** "Отмена": the quiet capsule that closes a dialog. */
+/** "Cancel": the quiet capsule that closes a dialog. */
 @Composable
 fun CancelButton(onDismiss: () -> Unit) {
     CapsuleButton(S.cancel, null, primary = false, onClick = onDismiss)

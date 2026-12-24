@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         Journal.log("экран: открыт${if (savedInstanceState != null) " (восстановлен)" else ""}")
-        // "Моя волна" explains itself on the first few launches; after that it's known.
+        // "My wave" explains itself on the first few launches; after that it's known.
         val prefs = getSharedPreferences("echo", MODE_PRIVATE)
         val launches = prefs.getInt("launches", 0) + if (savedInstanceState == null) 1 else 0
         if (savedInstanceState == null) prefs.edit().putInt("launches", launches).apply()
@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
         // Opened by the browser coming back from a sign-in. Not again when the screen is only
         // recreated: the same intent comes back with it, and its code was already used.
         if (savedInstanceState == null) signInFrom(intent)
-        // The last word on "Back": when nothing inside Echo wants it (we're on "Слушать" with the
+        // The last word on "Back": when nothing inside Echo wants it (we're on "Listen" with the
         // player closed), Echo goes to the background instead of closing its screen, so the
         // player stays connected and the music keeps playing. Handlers added later in Compose
         // (player, playlist, tabs) come first.
@@ -259,9 +259,9 @@ private fun AppRoot(
     var picking by remember { mutableStateOf<Track?>(null) }
     var naming by remember { mutableStateOf<Naming?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
-    // The playlist open on "Моё": here, so a finished import can open what it made.
+    // The playlist open on "Library": here, so a finished import can open what it made.
     var openPlaylist by rememberSaveable { mutableStateOf<String?>(null) }
-    // The mix open on "Слушать", by its place in the row.
+    // The mix open on "Listen", by its place in the row.
     var openMix by rememberSaveable { mutableStateOf<Int?>(null) }
     // Artist and album pages opened from one another, over whichever tab is selected.
     var trail by rememberSaveable(stateSaver = Trail.Saver) { mutableStateOf(Trail()) }
@@ -317,7 +317,7 @@ private fun AppRoot(
     LaunchedEffect(loginStep) { if (loginStep is dev.echo.player.sync.Login.Step.Finishing) page = Page.Profile }
     LaunchedEffect(ps.current == null) { if (ps.current == null) sheet.close() }
     // "Back" steps out one level at a time, like other music apps: the player closes first,
-    // then any other tab returns to "Слушать", and only from there Echo goes to the background
+    // then any other tab returns to "Listen", and only from there Echo goes to the background
     // (moved back, not closed, so the music and the screen state stay as they were).
     BackHandler(enabled = !sheet.isOpen && tab != Tab.Listen.ordinal) {
         Journal.log("назад: вкладка ${Tab.entries[tab].label} → Слушать")
@@ -796,5 +796,5 @@ private fun AskToRunUnrestricted(playing: Boolean) {
     }
 }
 
-/** How many launches show the line explaining "Моя волна". */
+/** How many launches show the line explaining "My wave". */
 private const val WAVE_HINT_LAUNCHES = 6

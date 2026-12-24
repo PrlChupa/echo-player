@@ -51,7 +51,7 @@ enum class ImportError { BadLink, NotFound, Unavailable, Empty, NothingFound, Li
 
 /**
  * Copies a playlist from Spotify or Yandex Music: a link goes in, the songs are looked up on
- * YouTube Music ("Найдено 37 из 52"), and a playlist of the same name comes out. Closing midway
+ * YouTube Music ("Found 37 of 52"), and a playlist of the same name comes out. Closing midway
  * stops the import and creates nothing.
  *
  * Runs in [scope], not in the dialog: the import outlives recomposition and a turned screen.

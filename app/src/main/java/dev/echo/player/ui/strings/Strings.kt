@@ -144,7 +144,7 @@ abstract class Strings {
     abstract fun linkSent(email: String): String
     abstract fun loginFailed(reason: String): String
     abstract fun syncedAt(time: String): String
-    /** "Текст": the button that shows a song's words in the full player. */
+    /** "Lyrics": the button that shows a song's words in the full player. */
     abstract val lyrics: String
     abstract val lyricsLoading: String
     abstract val lyricsNotFound: String
@@ -192,7 +192,7 @@ abstract class Strings {
     abstract val profileYourMusic: String
     abstract val profileTopArtists: String
     abstract val profileNoListens: String
-    /** The word under a count: "прослушиваний" under 5, "listens" under 5. */
+    /** The word under a count: "listens" under 5. */
     abstract fun profileListensWord(n: Int): String
     // endregion profile
     // region crossfade
@@ -204,7 +204,7 @@ abstract class Strings {
     // region track wave
     /** Track menu: an endless mix of music like that track. */
     abstract val waveFromTrack: String
-    /** A track's wave, where "Моя волна" would be shown. */
+    /** A track's wave, where "My wave" would be shown. */
     abstract fun trackWave(title: String): String
     // endregion track wave
     // region updates
@@ -245,11 +245,11 @@ abstract class Strings {
     abstract val recapTopArtists: String
     abstract val recapTopSongs: String
     abstract val recapNow: String
-    /** "15 мин": a choice of the sleep timer. */
+    /** "15 min": a choice of the sleep timer. */
     abstract fun sleepMinutes(n: Int): String
-    /** "12 ч 34 мин": time listened. */
+    /** "12 h 34 min": time listened. */
     abstract fun hoursMinutes(h: Long, m: Long): String
-    /** Under a month that began before Echo counted: "Считаю с 22.12". */
+    /** Under a month that began before Echo counted: "Counted since 22.12". */
     abstract fun recapSince(date: String): String
     // endregion player looks
 }

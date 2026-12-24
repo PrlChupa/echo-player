@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
 private const val MISSING_SHOWN = 5
 
 /**
- * The glass dialog of [PlaylistImporter]: a field for the link, then "Найдено 37 из 52" with a
- * line filling up, then what came of it and "Открыть". Drawn from [step] alone, so after the
+ * The glass dialog of [PlaylistImporter]: a field for the link, then "Found 37 of 52" with a
+ * line filling up, then what came of it and "Open". Drawn from [step] alone, so after the
  * phone turns it picks up wherever the import is.
  */
 @Composable
@@ -148,7 +148,7 @@ private fun ProgressLine(fraction: Float) {
     }
 }
 
-/** "Импорт по ссылке" under the name of a new playlist: the way to the import dialog. */
+/** "Import from link" under the name of a new playlist: the way to the import dialog. */
 @Composable
 fun ImportLinkRow(onClick: () -> Unit) {
     Row(

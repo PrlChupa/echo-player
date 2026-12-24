@@ -93,7 +93,7 @@ fun MixesRow(store: MixStore, onOpen: (index: Int) -> Unit) {
 
 private val TILE = 136.dp
 
-/** A mix's cover with its name and artists under it, the size of a "Недавно" tile. */
+/** A mix's cover with its name and artists under it, the size of a "Recently played" tile. */
 @Composable
 private fun MixTile(index: Int, mix: Mix, onClick: () -> Unit) {
     Column(Modifier.width(TILE).tappable(onClick = onClick)) {

@@ -42,7 +42,7 @@ data class PlayerUiState(
     val repeatMode: Int = RepeatChoice.DEFAULT,
     val error: String? = null,
     val waveActive: Boolean = false,
-    /** The track the wave was started from ("Волна по треку"); null for "My wave". */
+    /** The track the wave was started from ("Start a wave from this"); null for "My wave". */
     val waveFrom: Track? = null,
     val waveLoading: Boolean = false,
     /** The wave is fetching its next stretch; the queue shows a spinner at its end. */
@@ -199,7 +199,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * "Волна по треку": [track] plays now, then an endless run of music like it. [onEmpty] is
+     * "Start a wave from this": [track] plays now, then an endless run of music like it. [onEmpty] is
      * called when nothing like it could be found; the track itself goes on playing.
      */
     fun startWaveFrom(track: Track, onEmpty: (String) -> Unit) {

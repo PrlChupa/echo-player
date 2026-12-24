@@ -187,6 +187,7 @@ object ZhStrings : Strings() {
     override fun profileListensWord(n: Int) = "次播放"
     // endregion profile
     // region crossfade
+    override val playback = "播放"
     override val crossfade = "淡入淡出"
     override val crossfadeHint = "歌曲结尾平滑过渡到下一首的开头"
     override val crossfadeOff = "关"

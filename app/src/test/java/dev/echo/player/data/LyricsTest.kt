@@ -21,6 +21,36 @@ class LyricsTest {
     private fun q(title: String, artist: String) = LyricsQuery.of(title, artist)
 
     @Test
+    fun wordTimesAreReadAndKept() {
+        val text = "[00:10.00]<00:10.00>I've <00:10.40>been <00:11.20>on my\n[00:15.00]No tags"
+        val lines = Lrc.parse(text)
+        // A tag before two words stands for both.
+        assertEquals(LyricLine(10_000, "I've been on my", listOf(10_000, 10_400, 11_200, 11_200)), lines[0])
+        assertEquals(LyricLine(15_000, "No tags"), lines[1])
+        assertEquals(lines, Lrc.parse(Lrc.write(lines)))
+        // Tags that don't fit the words, or go backwards, are left out; the words stay.
+        assertEquals(LyricLine(1000, "baby"), Lrc.parse("[00:01.00]<00:01.00>ba<00:01.50>by").single())
+        assertEquals(LyricLine(1000, "a b"), Lrc.parse("[00:01.00]<00:02.00>a <00:01.00>b").single())
+        assertEquals(LyricLine(9500, "a b", listOf(9500, 10_500)), Lrc.parse("[offset:+500]\n[00:10.00]<00:10.00>a <00:11.00>b").single())
+    }
+
+    @Test
+    fun wordsWithoutTimesAreSpreadOverTheLine() {
+        assertEquals(listOf(0..3, 5..8), LyricWords.of("I've been "))
+        assertEquals(listOf(0..0, 1..1, 3..4), LyricWords.of("夜空 ab"))
+        val line = LyricLine(10_000, "a extraordinary night")
+        val slow = LyricWords.starts(line, null)
+        assertEquals(10_000, slow.first())
+        assertTrue(slow[2] - slow[1] > slow[1] - slow[0]) // the longer word is held longer
+        val fast = LyricWords.starts(line, 10_800)
+        assertTrue(fast.last() < 10_800 && fast == fast.sorted())
+        // A line followed by a long pause isn't stretched over it; the dots of the pause are.
+        assertEquals(slow, LyricWords.starts(line, 60_000))
+        assertEquals(listOf(0L, 3000L, 6000L), LyricWords.starts(LyricLine(0, ""), 9_000))
+        assertEquals(listOf(5L, 6L), LyricWords.starts(LyricLine(5, "a b", listOf(5, 6)), 9_000))
+    }
+
+    @Test
     fun cleansWhatYouTubeAddsToTitles() {
         assertEquals(LyricsQuery("Never Gonna Give You Up", "Rick Astley"), q("Never Gonna Give You Up (Official Music Video)", "Rick Astley"))
         assertEquals(LyricsQuery("Blinding Lights", "The Weeknd"), q("Blinding Lights [Lyrics]", "The Weeknd"))

@@ -152,61 +152,37 @@ internal fun Note(text: String) {
     )
 }
 
-/** Settings: the theme, its living background, your own one, the crossfade, the language, help, and which Echo this is. */
+/** The parts of settings that have a page of their own. */
+enum class SettingsSection(internal val icon: ImageVector) {
+    Look(AppIcons.Palette), Player(AppIcons.Vinyl), Sound(AppIcons.VolumeUp), Report(AppIcons.Report);
+
+    internal val title: String
+        get() = when (this) {
+            Look -> S.appearance
+            Player -> S.playerStyle
+            Sound -> S.playback
+            Report -> S.reportProblem
+        }
+
+    /** What is chosen there now, so the list answers without being opened. */
+    internal fun summary(context: android.content.Context): String? = when (this) {
+        Look -> themeName(Ink.mode)
+        Player -> lookName(PlayerStyle.look)
+        Sound -> S.crossfade + ": " + fadeName(Settings.crossfade(context))
+        Report -> null
+    }
+}
+
+/** Settings: a short list of its parts, the language, and which Echo this is. */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsSection) -> Unit) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     }
     Page(title = S.settings, back = S.listen, onBack = onBack) {
-        SectionTitle(S.theme)
-        Segmented(
-            options = listOf(S.themeDark, S.themeLight, S.themeSystem),
-            selected = if (Ink.mode in ThemeMode.Coloured) -1 else Ink.mode.ordinal,
-            onSelect = { Settings.setTheme(context, ThemeMode.entries[it]) },
-            modifier = Modifier.padding(horizontal = ScreenPadding),
-            height = 48.dp,
-        )
-        Spacer(Modifier.height(16.dp))
-        ColorThemes(selected = Ink.mode, onSelect = { Settings.setTheme(context, it) })
-
-        SectionTitle(S.liveBackground)
-        Segmented(
-            options = listOf(S.crossfadeOff, S.switchOn),
-            selected = if (Scenery.on) 1 else 0,
-            onSelect = { Settings.setLiveBackground(context, it == 1) },
-            modifier = Modifier.padding(horizontal = ScreenPadding),
-        )
-        Note(S.liveBackgroundHint)
-
-        SectionTitle(S.backdropTitle)
-        BackdropRow()
-        Note(S.backdropHint)
-
-        SectionTitle(S.playerStyle)
-        Segmented(
-            options = PlayerLook.entries.map { if (it == PlayerLook.Vinyl) S.playerVinyl else S.playerClassic },
-            selected = PlayerStyle.look.ordinal,
-            onSelect = { Settings.setPlayerLook(context, PlayerLook.entries[it]) },
-            modifier = Modifier.padding(horizontal = ScreenPadding),
-        )
-        Note(S.playerStyleHint)
-
-        SectionTitle(S.crossfade)
-        var fade by remember { mutableStateOf(Settings.crossfade(context)) }
-        val fades = dev.echo.player.playback.TrackFade.choices
-        Segmented(
-            options = fades.map { if (it == 0) S.crossfadeOff else S.crossfadeSeconds(it) },
-            selected = fades.indexOf(fade).coerceAtLeast(0),
-            onSelect = {
-                fade = fades[it]
-                // The player reads it at every track ending, so the next one already goes this way.
-                Settings.setCrossfade(context, fade)
-            },
-            modifier = Modifier.padding(horizontal = ScreenPadding),
-        )
-        Note(S.crossfadeHint)
+        Spacer(Modifier.height(8.dp))
+        SettingsList(onOpen)
 
         SectionTitle(S.language)
         // One field with the current language. Tapped, it opens downward right where the finger
@@ -254,9 +230,6 @@ fun SettingsScreen(onBack: () -> Unit, onReport: () -> Unit) {
             }
         }
         if (!Settings.languageChosen(context)) Note(S.chooseLanguageHint)
-
-        SectionTitle(S.help)
-        Group { SettingRow(S.reportProblem, onClick = onReport, divider = false) }
 
         SectionTitle(S.about)
         Group {

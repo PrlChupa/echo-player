@@ -187,6 +187,7 @@ object TrStrings : Strings() {
     override fun profileListensWord(n: Int) = "dinleme"
     // endregion profile
     // region crossfade
+    override val playback = "Oynatma"
     override val crossfade = "Geçiş efekti"
     override val crossfadeHint = "Parçanın sonu bir sonrakinin başlangıcına yumuşakça karışır"
     override val crossfadeOff = "Kapalı"

@@ -187,6 +187,7 @@ object JaStrings : Strings() {
     override fun profileListensWord(n: Int) = "回再生"
     // endregion profile
     // region crossfade
+    override val playback = "再生"
     override val crossfade = "クロスフェード"
     override val crossfadeHint = "曲の終わりを次の曲の始まりへなめらかにつなげます"
     override val crossfadeOff = "オフ"

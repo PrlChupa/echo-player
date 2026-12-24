@@ -187,6 +187,7 @@ object DeStrings : Strings() {
     override fun profileListensWord(n: Int) = if (n == 1) "Wiedergabe" else "Wiedergaben"
     // endregion profile
     // region crossfade
+    override val playback = "Wiedergabe"
     override val crossfade = "Überblenden"
     override val crossfadeHint = "Das Ende eines Titels geht sanft in den Anfang des nächsten über"
     override val crossfadeOff = "Aus"

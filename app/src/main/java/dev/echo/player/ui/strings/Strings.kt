@@ -196,6 +196,7 @@ abstract class Strings {
     abstract fun profileListensWord(n: Int): String
     // endregion profile
     // region crossfade
+    abstract val playback: String
     abstract val crossfade: String
     abstract val crossfadeHint: String
     abstract val crossfadeOff: String

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.echo.player.data.Track
 import dev.echo.player.playback.DownloadEntry
+import kotlinx.coroutines.delay
 
 @Composable
 fun SearchScreen(
@@ -156,8 +157,22 @@ fun SearchScreen(
                     if (s.canLoadMore || s.loadingMore) {
                         item(key = "more") {
                             LaunchedEffect(s.results.size) { vm.loadMore() }
+                            // The connection was lost: while the end of the list is on screen, the next
+                            // page comes by itself once it is back.
+                            LaunchedEffect(s.moreOffline, s.loadingMore) {
+                                if (s.moreOffline && !s.loadingMore) {
+                                    delay(OFFLINE_RETRY_MS)
+                                    vm.loadMore()
+                                }
+                            }
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Ink.TextMuted)
+                                // The words stay while it is asked for again: no blinking between the two.
+                                val why = s.moreError
+                                if (why != null) {
+                                    Text(why, style = MaterialTheme.typography.bodyMedium, color = Ink.TextMuted, textAlign = TextAlign.Center)
+                                } else {
+                                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Ink.TextMuted)
+                                }
                             }
                         }
                     }
@@ -253,3 +268,6 @@ private fun SuggestionRow(s: Suggestion, typed: String, modifier: Modifier, onCl
         )
     }
 }
+
+/** How long to wait before asking again for a page the lost connection kept away. */
+private const val OFFLINE_RETRY_MS = 5_000L

@@ -32,8 +32,63 @@ import java.util.concurrent.TimeUnit
 // What a song's words are
 // ---------------------------------------------------------------------------------------------
 
-/** One line of timed lyrics: shown from [timeMs] on. An empty [text] is a pause in the singing. */
-data class LyricLine(val timeMs: Long, val text: String)
+/**
+ * One line of timed lyrics: shown from [timeMs] on. An empty [text] is a pause in the singing.
+ * [words]: when each of its words ([LyricWords.of]) starts, where the source knows it.
+ */
+data class LyricLine(val timeMs: Long, val text: String, val words: List<Long>? = null)
+
+/** The words of a line, sung one after another. */
+object LyricWords {
+    /** Where the words of [text] are: between spaces, or every sign by itself in a script without them. */
+    fun of(text: String): List<IntRange> {
+        val out = ArrayList<IntRange>()
+        var start = -1
+        for (i in text.indices) {
+            val c = text[i]
+            if (c.isWhitespace()) {
+                if (start >= 0) out += start until i
+                start = -1
+            } else if (isSign(c)) {
+                if (start >= 0) out += start until i
+                start = i
+            } else if (start < 0) {
+                start = i
+            }
+        }
+        if (start >= 0) out += start until text.length
+        return out
+    }
+
+    /** Chinese signs and Japanese kana: written without spaces. */
+    private fun isSign(c: Char) = c in '\u3041'..'\u30FA' || c in '\u3400'..'\u9FFF'
+
+    /**
+     * When each word of [line] starts. Known times are taken as they are. Otherwise they are a guess:
+     * the line is sung at an ordinary pace, or faster if the next one ([nextMs]) comes sooner, and a
+     * longer word takes longer.
+     */
+    fun starts(line: LyricLine, nextMs: Long?): List<Long> {
+        val text = line.text.ifEmpty { PAUSE }
+        val words = of(text)
+        line.words?.let { if (it.size == words.size) return it }
+        val room = nextMs?.let { (it - line.timeMs).coerceAtLeast(0) }
+        val weights = words.map { it.last - it.first + 1 + GAP_WEIGHT }
+        val natural = (weights.sum() * LETTER_MS).toLong()
+        // The dots of a pause fill the whole of it, however long.
+        val length = if (line.text.isEmpty() && room != null) room else minOf(natural, room?.let { it * 9 / 10 } ?: natural)
+        var before = 0.0
+        val all = weights.sum().coerceAtLeast(1.0)
+        return weights.map { w -> (line.timeMs + length * before / all).toLong().also { before += w } }
+    }
+
+    /** What is shown in place of a line while nothing is sung. */
+    const val PAUSE = "• • •"
+    /** A letter at an ordinary pace of singing. */
+    private const val LETTER_MS = 82.0
+    /** The breath between two words, in letters. */
+    private const val GAP_WEIGHT = 1.5
+}
 
 /** The words of a track, as far as they are known. */
 sealed interface Lyrics {
@@ -71,8 +126,8 @@ sealed interface LyricsState {
 object Lrc {
     private val timeTag = Regex("""^\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
     private val offsetTag = Regex("""^\s*\[offset:\s*([+-]?\d+)\s*]\s*$""", RegexOption.IGNORE_CASE)
-    /** Word-by-word timing of "enhanced" LRC: `<00:12.34>`. Not used, only removed. */
-    private val wordTag = Regex("""<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>""")
+    /** Word-by-word timing of "enhanced" LRC: `<00:12.34>` before each word. */
+    private val wordTag = Regex("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
 
     /**
      * Timed lines of an LRC text, sorted by time. A line may carry several times (a chorus
@@ -88,19 +143,14 @@ object Lrc {
             val times = ArrayList<Long>()
             while (true) {
                 val m = timeTag.find(rest) ?: break
-                val (min, sec, frac) = m.destructured
-                val fracMs = when (frac.length) {
-                    0 -> 0L
-                    1 -> frac.toLong() * 100
-                    2 -> frac.toLong() * 10
-                    else -> frac.toLong()
-                }
-                times += min.toLong() * 60_000 + sec.toLong() * 1000 + fracMs
+                times += millis(m)
                 rest = rest.substring(m.range.last + 1).trimStart()
             }
             if (times.isEmpty()) continue
             val words = rest.replace(wordTag, "").replace(Regex("\\s+"), " ").trim()
-            for (t in times) lines += LyricLine((t - offset).coerceAtLeast(0), words)
+            // The tags stand for one singing of the line: a chorus written once has only its own times.
+            val starts = if (times.size == 1) wordTimes(rest, words, offset) else null
+            for (t in times) lines += LyricLine((t - offset).coerceAtLeast(0), words, starts)
         }
         lines.sortBy { it.timeMs } // stable: lines of one moment keep their order
         // Pauses: none twice in a row, none at the very end.
@@ -116,7 +166,39 @@ object Lrc {
         return out
     }
 
-    fun write(lines: List<LyricLine>): String = lines.joinToString("\n") { "[${stamp(it.timeMs)}]${it.text}" }
+    private fun millis(m: MatchResult): Long {
+        val (min, sec, frac) = m.destructured
+        val fracMs = when (frac.length) {
+            0 -> 0L
+            1 -> frac.toLong() * 100
+            2 -> frac.toLong() * 10
+            else -> frac.toLong()
+        }
+        return min.toLong() * 60_000 + sec.toLong() * 1000 + fracMs
+    }
+
+    /** When each word of [words] starts by the tags in [tagged]; null unless every word has one, in order. */
+    private fun wordTimes(tagged: String, words: String, offset: Long): List<Long>? {
+        val tags = wordTag.findAll(tagged).toList()
+        if (tags.isEmpty() || tagged.substring(0, tags[0].range.first).isNotBlank()) return null
+        val out = ArrayList<Long>()
+        for ((i, tag) in tags.withIndex()) {
+            val sung = tagged.substring(tag.range.last + 1, tags.getOrNull(i + 1)?.range?.first ?: tagged.length)
+            // A tag may stand before several words, or before none (the end of the line).
+            repeat(LyricWords.of(sung).size) { out += (millis(tag) - offset).coerceAtLeast(0) }
+        }
+        return out.takeIf { it.size == LyricWords.of(words).size && it.zipWithNext().all { (a, b) -> a <= b } }
+    }
+
+    fun write(lines: List<LyricLine>): String = lines.joinToString("\n") { line ->
+        val starts = line.words
+        val words = LyricWords.of(line.text)
+        val text = if (starts == null || starts.size != words.size) line.text else buildString {
+            append(line.text)
+            for (i in words.indices.reversed()) insert(words[i].first, "<${stamp(starts[i])}>")
+        }
+        "[${stamp(line.timeMs)}]$text"
+    }
 
     private fun stamp(ms: Long) = "%02d:%02d.%03d".format(Locale.ROOT, ms / 60_000, ms / 1000 % 60, ms % 1000)
 
@@ -372,7 +454,7 @@ object LyricsMatch {
         val synced = record.syncedLyrics?.takeIf { it.isNotBlank() } ?: return null
         val ratio = if (record.durationSec > 0) durationSec / record.durationSec else return null
         if (ratio !in 0.6..1.7) return null
-        return Lrc.write(Lrc.parse(synced).map { it.copy(timeMs = (it.timeMs * ratio).toLong()) })
+        return Lrc.write(Lrc.parse(synced).map { l -> l.copy(timeMs = (l.timeMs * ratio).toLong(), words = l.words?.map { (it * ratio).toLong() }) })
     }
 
     /**

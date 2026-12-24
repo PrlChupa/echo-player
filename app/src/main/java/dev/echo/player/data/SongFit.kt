@@ -168,7 +168,8 @@ data class SongFit(val speed: Double, val likeness: Double, val covered: Double,
                 else if (end > from && from - line.timeMs < minOf(end - line.timeMs, 6_000L) * 0.4) from else continue
                 // Too little of it is left before the next cut.
                 if (to - heardFrom < 400 && end > to) continue
-                out += LyricLine(piece.startMs + ((heardFrom - from) / speed).toLong(), line.text)
+                fun here(ms: Long) = piece.startMs + ((ms - from) / speed).toLong()
+                out += LyricLine(here(heardFrom), line.text, line.words?.takeIf { heardFrom == line.timeMs }?.map(::here))
             }
             // What follows isn't in the original: the last line doesn't stay lit through it.
             val next = pieces.getOrNull(n + 1)?.startMs

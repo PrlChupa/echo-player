@@ -187,6 +187,7 @@ object KoStrings : Strings() {
     override fun profileListensWord(n: Int) = "회 재생"
     // endregion profile
     // region crossfade
+    override val playback = "재생"
     override val crossfade = "크로스페이드"
     override val crossfadeHint = "곡의 끝이 다음 곡의 시작으로 부드럽게 이어집니다"
     override val crossfadeOff = "끔"

@@ -200,6 +200,7 @@ object UkStrings : Strings() {
     }
     // endregion profile
     // region crossfade
+    override val playback = "Відтворення"
     override val crossfade = "Плавний перехід"
     override val crossfadeHint = "Кінець треку плавно перетікає в початок наступного"
     override val crossfadeOff = "Вимк"

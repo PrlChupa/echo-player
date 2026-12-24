@@ -93,7 +93,11 @@ import dev.echo.player.ui.ProfileScreen
 import dev.echo.player.ui.RecapScreen
 import dev.echo.player.ui.ReportScreen
 import dev.echo.player.ui.S
+import dev.echo.player.ui.LookSettings
+import dev.echo.player.ui.PlayerSettings
 import dev.echo.player.ui.SettingsScreen
+import dev.echo.player.ui.SettingsSection
+import dev.echo.player.ui.SoundSettings
 import dev.echo.player.ui.ListenScreen
 import dev.echo.player.ui.MixScreen
 import dev.echo.player.ui.LocalBottomInset
@@ -224,7 +228,7 @@ private enum class Tab(val icon: ImageVector) {
 }
 
 /** A page over the tabs; deeper pages come later in the list. */
-private enum class Page { Profile, Recap, Settings, Report }
+private enum class Page { Profile, Recap, Settings, Look, Player, Sound, Report }
 
 /** Something to name: a new playlist (optionally starting with a track) or an existing one. */
 private sealed interface Naming {
@@ -556,8 +560,18 @@ private fun AppRoot(
                         )
                         Page.Settings -> SettingsScreen(
                             onBack = { page = null },
-                            onReport = { reportCrash = null; page = Page.Report },
+                            onOpen = {
+                                page = when (it) {
+                                    SettingsSection.Look -> Page.Look
+                                    SettingsSection.Player -> Page.Player
+                                    SettingsSection.Sound -> Page.Sound
+                                    SettingsSection.Report -> { reportCrash = null; Page.Report }
+                                }
+                            },
                         )
+                        Page.Look -> LookSettings(onBack = { page = Page.Settings })
+                        Page.Player -> PlayerSettings(onBack = { page = Page.Settings })
+                        Page.Sound -> SoundSettings(onBack = { page = Page.Settings })
                         Page.Report -> ReportScreen(
                             // Opened from the crash window or the footer, it goes back to where it came from.
                             onBack = { page = if (reportCrash != null) null else Page.Settings },

@@ -187,6 +187,7 @@ object EnStrings : Strings() {
     override fun profileListensWord(n: Int) = if (n == 1) "listen" else "listens"
     // endregion profile
     // region crossfade
+    override val playback = "Playback"
     override val crossfade = "Crossfade"
     override val crossfadeHint = "The end of a track fades smoothly into the start of the next"
     override val crossfadeOff = "Off"

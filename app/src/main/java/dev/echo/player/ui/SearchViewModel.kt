@@ -25,6 +25,10 @@ data class SearchUiState(
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
     val canLoadMore: Boolean = false,
+    /** Why the next page didn't come, until it does. The results so far stay. */
+    val moreError: String? = null,
+    /** It didn't come because of the connection: worth asking again once that may be back. */
+    val moreOffline: Boolean = false,
     val error: String? = null,
     val history: List<String> = emptyList(),
     /** The query whose results are on screen; while the text differs, suggestions show instead. */
@@ -33,6 +37,18 @@ data class SearchUiState(
     val suggestions: List<Suggestion> = emptyList(),
 ) {
     val suggesting: Boolean get() = query.isNotBlank() && query.trim() != searched
+
+    /** With the [next] page added; [hasMore] says whether another one follows. */
+    fun withMore(next: List<Track>, hasMore: Boolean) = copy(
+        results = (results + next).distinctBy(Track::id),
+        loadingMore = false,
+        canLoadMore = hasMore && next.isNotEmpty(),
+        moreError = null,
+        moreOffline = false,
+    )
+
+    /** The next page didn't come. There is still more: it is asked for again, not given up until a new search. */
+    fun moreFailed(why: String, offline: Boolean) = copy(loadingMore = false, moreError = why, moreOffline = offline)
 }
 
 /** One line under the field while typing; [mine] marks a past search of this user's. */
@@ -105,7 +121,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
         page = null
         _state.update {
             it.copy(
-                query = "", results = emptyList(), loading = false, error = null, canLoadMore = false,
+                query = "", results = emptyList(), loading = false, error = null, canLoadMore = false, moreError = null, moreOffline = false,
                 searched = null, suggestions = emptyList(),
             )
         }
@@ -120,7 +136,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
         remember(q)
         _state.update {
             it.copy(
-                query = q, results = emptyList(), loading = true, error = null, canLoadMore = false,
+                query = q, results = emptyList(), loading = true, error = null, canLoadMore = false, moreError = null, moreOffline = false,
                 searched = q, suggestions = emptyList(),
             )
         }
@@ -158,16 +174,10 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val next = withContext(Dispatchers.IO) { YouTube.more(current) }
                 page = next
-                _state.update {
-                    it.copy(
-                        results = (it.results + next.tracks).distinctBy(Track::id),
-                        loadingMore = false,
-                        canLoadMore = next.hasMore && next.tracks.isNotEmpty(),
-                    )
-                }
+                _state.update { it.withMore(next.tracks, next.hasMore) }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.update { it.copy(loadingMore = false, canLoadMore = false) }
+                _state.update { it.moreFailed(describe(e), offline = e is IOException) }
             }
         }
     }

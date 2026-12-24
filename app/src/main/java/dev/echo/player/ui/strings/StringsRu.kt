@@ -200,6 +200,7 @@ object RuStrings : Strings() {
     }
     // endregion profile
     // region crossfade
+    override val playback = "Воспроизведение"
     override val crossfade = "Плавный переход"
     override val crossfadeHint = "Конец трека плавно перетекает в начало следующего"
     override val crossfadeOff = "Выкл"

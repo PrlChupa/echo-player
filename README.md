@@ -16,9 +16,9 @@
 
 [Download](#download) • [How it looks](#how-it-looks) • [Features](#features) • [How it works](#how-it-works) • [Building](#building) • [Tests](#tests)
 
-[![Echo in 41 seconds: click to watch with sound](docs/promo.webp)](docs/promo.mp4)
+[![Echo in 41 seconds](docs/promo.webp)](docs/promo.mp4?raw=true)
 
-**[Watch the film with sound](docs/promo.mp4)** (41 seconds)
+**[Download the film with sound](docs/promo.mp4?raw=true)** (MP4, 41 seconds, 9 MB)
 
 <sub>Music: ["Future Bass - Stellar Echo"](https://freemusicarchive.org/music/aurosonmusic/single/future-bass-stellar-echo/) by AurosonMusic, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), excerpt, edited and mixed with sound effects. The interface is redrawn from the app's code; the songs and artists are invented.</sub>
 

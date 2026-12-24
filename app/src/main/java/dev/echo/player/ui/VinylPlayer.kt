@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,15 +48,11 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
@@ -66,7 +61,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Constraints
@@ -77,7 +71,6 @@ import androidx.compose.ui.unit.lerp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
@@ -91,7 +84,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Degrees a second at full speed: slow enough to read the cover, clearly turning. */
+/** Degrees a second at full speed: slow and calm, clearly turning. */
 private const val SPIN_SPEED = 24f
 /** How quickly the record gains and loses speed (1/s): it coasts to a stop on pause. */
 private const val SPIN_EASE = 2.2f
@@ -100,7 +93,7 @@ internal const val ARC_HALF_DEG = 38f
 /** Upright, the arc hangs under the record and reaches this far to each side of its lowest point. */
 internal const val PORTRAIT_ARC_HALF_DEG = 48f
 
-/** How the full player looks: the cover as a record that spins, or as a plain square. */
+/** How the full player looks: a record that spins, or the cover as a plain square. */
 enum class PlayerLook {
     Vinyl, Classic;
 
@@ -116,7 +109,7 @@ object PlayerStyle {
 }
 
 /**
- * The full player with the phone on its side: the cover is a record that spins, partly off the
+ * The full player with the phone on its side: a record in the theme's colours spins, partly off the
  * left edge, the track's time is an arc around it, grey smoke drifts behind, and [content] (the
  * title, the words and the buttons) is on the right.
  */
@@ -142,10 +135,10 @@ internal fun VinylPlayer(
             val arcRadius = radius + 20.dp
             val textStart = centerX + arcRadius + 36.dp
 
+            Clearing(centerX, centerY, arcRadius, reach = 90.dp)
             val away by animateFloatAsState(if (preview != null) 0.35f else 1f, Motion.smooth(), label = "away")
             Box(Modifier.width(centerX + radius).fillMaxHeight()) {
                 Record(
-                    item.mediaMetadata.artworkUri,
                     angle = spin::angle,
                     modifier = Modifier
                         .absoluteOffset(centerX - radius, centerY - radius)
@@ -239,8 +232,8 @@ internal fun VinylUpright(
 
         Smoke(item.mediaId, spin::smoke, Modifier.fillMaxSize())
         Scene(SceneLayer.Player, Modifier.fillMaxSize())
+        Clearing(centerX, centerY, place.arcRadius, reach = 72.dp)
         Record(
-            item.mediaMetadata.artworkUri,
             angle = spin::angle,
             modifier = Modifier
                 .absoluteOffset(centerX - place.radius, centerY - place.radius)
@@ -363,68 +356,6 @@ private fun rememberSpin(turning: Boolean): Spin {
     }
     return spin
 }
-
-/** The disc: black grooves around the cover, light resting on them, the spindle in the middle. */
-@Composable
-private fun Record(cover: Any?, angle: () -> Float, modifier: Modifier) {
-    Box(modifier.shadow(24.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black).clip(CircleShape).background(VinylBlack)) {
-        AsyncImage(
-            model = cover,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            colorFilter = Grayscale,
-            filterQuality = FilterQuality.Medium,
-            modifier = Modifier
-                .fillMaxSize()
-                // The cover is drawn once into a layer of its own, and only that layer is turned.
-                .graphicsLayer {
-                    rotationZ = angle()
-                    compositingStrategy = CompositingStrategy.Offscreen
-                }
-                .padding(RecordRim)
-                .clip(CircleShape)
-                .background(Color(0xFF1C1C1E)),
-        )
-        // What doesn't turn: the grooves look the same all around, and light stays where the lamp is.
-        Box(
-            // Kept as a picture too: a dozen circles needn't be drawn anew for every frame under them.
-            Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-                val r = size.minDimension / 2
-                val rim = RecordRim.toPx()
-                val step = 2.dp.toPx()
-                val sheen = Brush.sweepGradient(
-                    0f to Color.White.copy(alpha = 0.02f),
-                    0.08f to Color.White.copy(alpha = 0.16f),
-                    0.17f to Color.White.copy(alpha = 0.02f),
-                    0.42f to Color.White.copy(alpha = 0.02f),
-                    0.56f to Color.White.copy(alpha = 0.12f),
-                    0.68f to Color.White.copy(alpha = 0.02f),
-                    1f to Color.White.copy(alpha = 0.02f),
-                )
-                onDrawBehind {
-                    drawCircle(sheen, radius = r - rim / 2, style = Stroke(rim))
-                    var at = r - rim + step
-                    var i = 0
-                    while (at < r - 1.dp.toPx()) {
-                        // Every few grooves a wider gap, as between songs.
-                        val a = if (i % 7 == 3) 0.6f else 0.32f
-                        drawCircle(Color.Black.copy(alpha = a), radius = at, style = Stroke(1.dp.toPx()))
-                        at += step
-                        i++
-                    }
-                    drawCircle(Color.Black.copy(alpha = 0.55f), radius = r - rim, style = Stroke(2.dp.toPx()))
-                    drawCircle(Color.White.copy(alpha = 0.10f), radius = r - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
-                    // The spindle.
-                    drawCircle(VinylBlack, radius = 6.dp.toPx())
-                    drawCircle(Color(0xFFD8D8DC), radius = 3.5.dp.toPx())
-                }
-            },
-        )
-    }
-}
-
-private val RecordRim = 22.dp
-private val VinylBlack = Color(0xFF08080A)
 
 /**
  * 0..1 along the arc for an angle in degrees from its middle (positive: clockwise). The track runs

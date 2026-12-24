@@ -167,7 +167,7 @@ object ZhStrings : Strings() {
     // endregion import
     // region backdrop
     override val liveBackground = "动态背景"
-    override val liveBackgroundHint = "彩色主题中的星星、萤火虫和花瓣。省电模式下暂停"
+    override val liveBackgroundHint = "彩色主题中的星星、萤火虫和花瓣。电量降至 20% 时更省电，省电模式下暂停"
     override val switchOn = "开"
     override val backdropTitle = "背景"
     override val backdropHint = "在应用背后放一张你自己的图片"

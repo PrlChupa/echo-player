@@ -175,7 +175,7 @@ object UkStrings : Strings() {
     // endregion import
     // region backdrop
     override val liveBackground = "Живий фон"
-    override val liveBackgroundHint = "Зорі, світлячки, пелюстки — у кольорових тем. Завмирає в режимі енергозбереження"
+    override val liveBackgroundHint = "Зорі, світлячки, пелюстки — у кольорових тем. Від 20% заряду рухається ощадливіше, завмирає в режимі енергозбереження"
     override val switchOn = "Увімк"
     override val backdropTitle = "Тло"
     override val backdropHint = "Своя картинка за застосунком"

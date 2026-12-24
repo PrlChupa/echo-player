@@ -167,7 +167,7 @@ object ItStrings : Strings() {
     // endregion import
     // region backdrop
     override val liveBackground = "Sfondo vivo"
-    override val liveBackgroundHint = "Stelle, lucciole, petali: per i temi colorati. Si ferma con il risparmio energetico"
+    override val liveBackgroundHint = "Stelle, lucciole, petali: per i temi colorati. Consuma meno dal 20% di batteria, si ferma con il risparmio energetico"
     override val switchOn = "Sì"
     override val backdropTitle = "Sfondo"
     override val backdropHint = "Una tua immagine dietro l’app"

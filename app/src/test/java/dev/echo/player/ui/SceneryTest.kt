@@ -47,6 +47,80 @@ class SceneryTest {
     }
 
     @Test
+    fun aFifthOfTheBatteryIsLowUnlessCharging() {
+        assertFalse(Scenery.lowBattery(21, 100, charging = false))
+        assertTrue(Scenery.lowBattery(20, 100, charging = false))
+        assertFalse(Scenery.lowBattery(5, 100, charging = true))
+        // Some phones count to another number, and some don't tell.
+        assertTrue(Scenery.lowBattery(40, 200, charging = false))
+        assertFalse(Scenery.lowBattery(41, 200, charging = false))
+        assertFalse(Scenery.lowBattery(-1, -1, charging = false))
+    }
+
+    @Test
+    fun asksForTheFastestRateUpTo120() {
+        assertEquals(120f, Scenery.wantedRate(listOf(60f, 90f, 120f)), 0f)
+        assertEquals(120.00001f, Scenery.wantedRate(listOf(60f, 120.00001f, 144f)), 0f)
+        assertEquals(90f, Scenery.wantedRate(listOf(90f, 60f)), 0f)
+        assertEquals(0f, Scenery.wantedRate(listOf(60.000004f)), 0f)
+        assertEquals(0f, Scenery.wantedRate(emptyList()), 0f)
+    }
+
+    /** Runs [pace] over frames that come [gaps] apart, for [seconds]; the gaps between those it draws. */
+    private fun drawn(pace: FramePace, seconds: Int, from: Long = 1L, gaps: (Int) -> Double): List<Double> {
+        val out = mutableListOf<Double>()
+        var now = from
+        var last = from
+        var i = 0
+        while (now < from + seconds * 1_000_000_000L) {
+            if (pace.due(now)) {
+                if (now != last) out += (now - last) / 1e6
+                last = now
+            }
+            now += (gaps(i++) * 1e6).toLong()
+        }
+        return out
+    }
+
+    @Test
+    fun everyEvenFrameIsDrawnWhateverTheRate() {
+        for (gap in listOf(1000 / 120.0, 1000 / 90.0, 1000 / 60.0, 1000 / 30.0)) {
+            val pace = FramePace()
+            val all = drawn(pace, 10) { gap }
+            assertEquals(1, pace.every)
+            assertEquals(10_000 / gap, all.size.toDouble(), 2.0)
+        }
+    }
+
+    /** One late frame in ten, and a page that opens slowly, are no reason to slow down. */
+    @Test
+    fun aFewLateFramesChangeNothing() {
+        val pace = FramePace()
+        drawn(pace, 20) { i -> if (i % 10 == 0 || i in 600..640) 25.0 else 1000 / 120.0 }
+        assertEquals(1, pace.every)
+    }
+
+    @Test
+    fun aPhoneThatCannotKeepUpGetsFewerButEvenFrames() {
+        val beat = 1000 / 120.0
+        val pace = FramePace()
+        // Drawing every frame is too much: every other one is late. Every second one is fine.
+        val late = drawn(pace, 10) { i -> if (pace.every == 1 && i % 2 == 0) 2 * beat else beat }
+        assertEquals(2, pace.every)
+        assertTrue(late.takeLast(300).all { it > 1.9 * beat && it < 2.1 * beat })
+        // Later it looks whether the phone has got its breath back.
+        drawn(pace, 40, from = 10_000_000_001L) { beat }
+        assertEquals(1, pace.every)
+    }
+
+    @Test
+    fun neverFewerThanThirtyASecond() {
+        val pace = FramePace()
+        drawn(pace, 20) { i -> if (i % 2 == 0) 1000 / 30.0 else 1000 / 60.0 }
+        assertTrue(pace.every <= 2)
+    }
+
+    @Test
     fun onlyTheTopmostLayerDraws() {
         fun drawn() = SceneLayer.entries.filter { !Scenery.hidden(it) }
         assertEquals(SceneLayer.entries.toList(), drawn())

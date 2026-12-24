@@ -167,7 +167,7 @@ object FrStrings : Strings() {
     // endregion import
     // region backdrop
     override val liveBackground = "Fond vivant"
-    override val liveBackgroundHint = "Étoiles, lucioles, pétales : pour les thèmes de couleur. Se fige en mode économie d’énergie"
+    override val liveBackgroundHint = "Étoiles, lucioles, pétales : pour les thèmes de couleur. Plus économe dès 20 % de batterie, se fige en mode économie d’énergie"
     override val switchOn = "Oui"
     override val backdropTitle = "Arrière-plan"
     override val backdropHint = "Votre propre image derrière l’app"

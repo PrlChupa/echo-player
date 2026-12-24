@@ -167,7 +167,7 @@ object JaStrings : Strings() {
     // endregion import
     // region backdrop
     override val liveBackground = "動く背景"
-    override val liveBackgroundHint = "カラーテーマに星、ホタル、花びらを。バッテリーセーバー中は止まります"
+    override val liveBackgroundHint = "カラーテーマに星、ホタル、花びらを。電池残量20%以下で控えめになり、バッテリーセーバー中は止まります"
     override val switchOn = "オン"
     override val backdropTitle = "背景"
     override val backdropHint = "アプリの背景に好きな画像を"

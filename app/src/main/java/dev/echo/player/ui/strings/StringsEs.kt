@@ -167,7 +167,7 @@ object EsStrings : Strings() {
     // endregion import
     // region backdrop
     override val liveBackground = "Fondo vivo"
-    override val liveBackgroundHint = "Estrellas, luciérnagas, pétalos: en los temas de color. Se detiene en el modo de ahorro de batería"
+    override val liveBackgroundHint = "Estrellas, luciérnagas, pétalos: en los temas de color. Gasta menos desde el 20 % de batería y se detiene en el modo de ahorro"
     override val switchOn = "Sí"
     override val backdropTitle = "Fondo"
     override val backdropHint = "Tu propia imagen detrás de la app"

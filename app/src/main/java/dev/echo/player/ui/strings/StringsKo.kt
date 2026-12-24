@@ -167,7 +167,7 @@ object KoStrings : Strings() {
     // endregion import
     // region backdrop
     override val liveBackground = "움직이는 배경"
-    override val liveBackgroundHint = "컬러 테마에 별, 반딧불이, 꽃잎을. 절전 모드에서는 멈춥니다"
+    override val liveBackgroundHint = "컬러 테마에 별, 반딧불이, 꽃잎을. 배터리 20% 이하에서는 절약하고, 절전 모드에서는 멈춥니다"
     override val switchOn = "켬"
     override val backdropTitle = "배경"
     override val backdropHint = "앱 뒤에 나만의 사진을"

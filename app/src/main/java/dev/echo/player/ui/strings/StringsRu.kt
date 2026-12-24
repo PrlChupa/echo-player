@@ -175,7 +175,7 @@ object RuStrings : Strings() {
     // endregion import
     // region backdrop
     override val liveBackground = "Живой фон"
-    override val liveBackgroundHint = "Звёзды, светлячки, лепестки — у цветных тем. Замирает в режиме энергосбережения"
+    override val liveBackgroundHint = "Звёзды, светлячки, лепестки — у цветных тем. При заряде до 20% движется экономнее, замирает в режиме энергосбережения"
     override val switchOn = "Вкл"
     override val backdropTitle = "Фон"
     override val backdropHint = "Своя картинка за приложением"

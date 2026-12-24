@@ -7,8 +7,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.RectF
+import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.view.Window
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterExitState
@@ -39,11 +42,13 @@ import androidx.compose.ui.graphics.asComposePaint
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.preferredFrameRate
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.ceil
 
 /** What may lie over what in the app, from the bottom up. A scene is drawn only on the topmost of them. */
@@ -60,6 +65,9 @@ object Scenery {
 
     /** Seconds the scenes have lived. Read only while drawing: a frame redraws and nothing recomposes. */
     internal var seconds by mutableFloatStateOf(START)
+
+    /** Whether the scenes are drawn as often as the screen can show; off while the battery is low. */
+    internal var fast by mutableStateOf(false)
 
     /** The opaque layers that have come in all the way and hide everything under them. */
     private val covers = mutableStateListOf<SceneLayer>()
@@ -85,6 +93,19 @@ object Scenery {
     internal fun moves(shown: Boolean, resumed: Boolean, animations: Boolean, saving: Boolean, dialog: Boolean): Boolean =
         shown && resumed && animations && !saving && !dialog
 
+    /** At a fifth of the battery and less, unless it is being charged, the scenes move thriftily. */
+    internal fun lowBattery(level: Int, scale: Int, charging: Boolean): Boolean =
+        !charging && level >= 0 && scale > 0 && level * 100 <= LOW_PERCENT * scale
+
+    /**
+     * The refresh rate to ask the screen for: its fastest up to 120, among [rates] of its present
+     * resolution. 0 (the phone decides) if it has nothing above 60.
+     */
+    internal fun wantedRate(rates: List<Float>): Float =
+        rates.filter { it < 121f }.maxOrNull()?.takeIf { it > 61f } ?: 0f
+
+    private const val LOW_PERCENT = 20
+
     /** A phone that has enough to do already: there the scenes are off until asked for. */
     fun weakPhone(context: Context): Boolean {
         val manager = context.getSystemService(ActivityManager::class.java) ?: return false
@@ -101,8 +122,77 @@ object Scenery {
 }
 
 /**
- * Moves the scenes, about 30 pictures a second on any screen: everything in them is slow. One for the
- * whole app. [dialog]: a dialog is open and the app behind it is blurred, anew for every picture.
+ * Which of the screen's frames the scenes are drawn on. All of them, as long as they come evenly. On a
+ * phone that can't keep up some come late, and that is what looks jerky, not a lower rate: then every
+ * second frame is taken, or every third, but evenly. After a while it tries all of them again.
+ */
+internal class FramePace {
+    /** 1: every frame; 2: every second one. */
+    var every = 1
+        private set
+    private val gaps = LongArray(WINDOW)
+    private var count = 0
+    private var unevenRuns = 0
+    private var last = 0L
+    /** From one frame of the screen to the next. */
+    private var beat = 0L
+    private var retryAt = 0L
+    private var patience = RETRY_NANOS
+
+    /** Whether to draw on the frame that starts at [now]. */
+    fun due(now: Long): Boolean {
+        if (last == 0L) {
+            last = now
+            return true
+        }
+        if (every > 1 && now >= retryAt) {
+            every = 1
+            count = 0
+            unevenRuns = 0
+        }
+        val gap = now - last
+        if (every > 1 && gap < every * beat - beat / 2) return false
+        last = now
+        // The app stood still for a moment: that says nothing about drawing.
+        if (gap > PAUSE_NANOS) count = 0 else gaps[count++] = gap
+        if (count == WINDOW) judge(now)
+        return true
+    }
+
+    private fun judge(now: Long) {
+        count = 0
+        gaps.sort()
+        val typical = gaps[WINDOW / 2]
+        val uneven = gaps.count { abs(it - typical) > typical * 3 / 10 }
+        if (uneven * 4 < WINDOW) {
+            unevenRuns = 0
+            return
+        }
+        // Once may be a page being opened; twice in a row is the phone.
+        if (++unevenRuns < 2) return
+        unevenRuns = 0
+        if (every == 1) beat = gaps[WINDOW / 10]
+        if ((every + 1) * beat > LONGEST_NANOS) return
+        if (every == 1) {
+            retryAt = now + patience
+            patience = (patience * 2).coerceAtMost(RETRY_NANOS * 16)
+        }
+        every++
+    }
+
+    private companion object {
+        const val WINDOW = 60
+        const val PAUSE_NANOS = 200_000_000L
+        /** Never fewer than about 30 a second. */
+        const val LONGEST_NANOS = 35_000_000L
+        const val RETRY_NANOS = 30_000_000_000L
+    }
+}
+
+/**
+ * Moves the scenes: on every frame of the screen, up to 120 a second, and about 30 a second while the
+ * battery is low. One for the whole app. [dialog]: a dialog is open and the app behind it is blurred,
+ * anew for every picture.
  */
 @Composable
 internal fun SceneClock(dialog: Boolean) {
@@ -111,23 +201,25 @@ internal fun SceneClock(dialog: Boolean) {
     val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     // Follows "remove animations" in the phone's settings, as Compose's own animations do.
     val motion = rememberCoroutineScope().coroutineContext[MotionDurationScale]
-    val saving by batterySaver()
-    val run = Scenery.moves(
-        shown = true,
-        resumed = state.isAtLeast(Lifecycle.State.RESUMED),
-        animations = motion?.scaleFactor != 0f,
-        saving = saving,
-        dialog = dialog,
-    )
-    LaunchedEffect(run) {
+    val power by batteryPower()
+    val resumed = state.isAtLeast(Lifecycle.State.RESUMED)
+    val animations = motion?.scaleFactor != 0f
+    val thrifty = power.low
+    val run = Scenery.moves(shown = true, resumed = resumed, animations = animations, saving = power.saving, dialog = dialog)
+    // Not given back for a dialog: the screen would change its rate twice for nothing.
+    FastScreen(Scenery.moves(shown = true, resumed = resumed, animations = animations, saving = power.saving, dialog = false) && !thrifty)
+    LaunchedEffect(run, thrifty) {
         if (!run) return@LaunchedEffect
+        val pace = FramePace()
         var last = 0L
         while (true) {
             val now = withFrameNanos { it }
+            if (!thrifty && !pace.due(now)) continue
             if (last != 0L) Scenery.seconds += ((now - last) / 1e9f).coerceIn(0f, 0.1f)
             last = now
-            // Not asking for frames in between lets the screen rest too.
-            delay(SCENE_GAP_MS)
+            // Not asking for frames in between lets the screen rest too. Counted from the start of this
+            // frame, however late it got here: otherwise a busy moment would skip one more.
+            if (thrifty) delay(SCENE_GAP_MS - ((System.nanoTime() - now) / 1_000_000).coerceIn(0, SCENE_GAP_MS))
         }
     }
 }
@@ -135,25 +227,63 @@ internal fun SceneClock(dialog: Boolean) {
 /** With the wait for the next frame it comes to 33 ms at 60, 90 and 120 Hz alike. */
 private const val SCENE_GAP_MS = 28L
 
-/** Whether the phone is saving its battery now. */
+/** Asks the screen for its fastest rate while [on]: many phones keep an app at 60 until it asks. */
 @Composable
-private fun batterySaver(): State<Boolean> {
-    val context = LocalContext.current.applicationContext
-    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
-    return produceState(power?.isPowerSaveMode == true, power) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                value = power?.isPowerSaveMode == true
+private fun FastScreen(on: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window, on) {
+        if (on) {
+            @Suppress("DEPRECATION") // Its replacement needs Android 11.
+            val display = window.windowManager.defaultDisplay
+            val mode = display.mode
+            val rates = display.supportedModes
+                .filter { it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight }
+                .map { it.refreshRate }
+            window.ask(Scenery.wantedRate(rates))
+            Scenery.fast = true
+        }
+        onDispose {
+            if (on) {
+                Scenery.fast = false
+                window.ask(0f)
             }
         }
-        ContextCompat.registerReceiver(
-            context, receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
-        // It may have changed between the first look and now.
-        value = power?.isPowerSaveMode == true
+    }
+}
+
+private fun Window.ask(rate: Float) {
+    if (attributes.preferredRefreshRate != rate) attributes = attributes.apply { preferredRefreshRate = rate }
+}
+
+/** [saving]: the phone's battery saver is on. [low]: a fifth of the battery or less, and not charging. */
+private data class Power(val saving: Boolean, val low: Boolean)
+
+@Composable
+private fun batteryPower(): State<Power> {
+    val context = LocalContext.current.applicationContext
+    val manager = remember(context) { context.getSystemService(PowerManager::class.java) }
+    return produceState(Power(manager?.isPowerSaveMode == true, low = false), manager) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                value = Power(
+                    saving = manager?.isPowerSaveMode == true,
+                    low = if (intent.action == Intent.ACTION_BATTERY_CHANGED) intent.batteryLow() else value.low,
+                )
+            }
+        }
+        val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED).apply { addAction(Intent.ACTION_BATTERY_CHANGED) }
+        // The battery's last news is kept by the system and comes at once.
+        val battery = ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        value = Power(manager?.isPowerSaveMode == true, battery?.batteryLow() ?: value.low)
         awaitDispose { context.unregisterReceiver(receiver) }
     }
 }
+
+private fun Intent.batteryLow(): Boolean = Scenery.lowBattery(
+    level = getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+    scale = getIntExtra(BatteryManager.EXTRA_SCALE, -1),
+    charging = getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0,
+)
 
 /** The scene of the current theme, filling its place on [layer]; nothing for the plain themes or when turned off. */
 @Composable
@@ -167,6 +297,8 @@ internal fun Scene(layer: SceneLayer, modifier: Modifier = Modifier) {
         Spacer(
             Modifier
                 .fillMaxSize()
+                // Newer screens set their rate by what is drawn (Android 15); this one is asked in FastScreen too.
+                .then(if (Scenery.fast) Modifier.preferredFrameRate(120f) else Modifier)
                 .graphicsLayer { clip = true }
                 .drawBehind { with(art) { paint(Scenery.seconds) } },
         )

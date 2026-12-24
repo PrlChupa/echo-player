@@ -1,7 +1,6 @@
 package dev.echo.player.ui
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -11,16 +10,16 @@ import org.junit.Test
 
 class VinylTest {
     @Test
-    fun theLabelStandsOutInEveryTheme() {
-        fun contrast(a: Color, b: Color): Float {
-            val (dark, bright) = listOf(a.luminance(), b.luminance()).sorted()
-            return (bright + 0.05f) / (dark + 0.05f)
-        }
-        for (m in ThemeMode.entries) {
-            val c = RecordColors(Ink.paletteOf(m))
-            assertTrue("$m: label on the disc", contrast(c.label, c.disc) > 4.5f)
-            assertTrue("$m: sign on the label", contrast(c.mark, c.label) > 4.5f)
-        }
+    fun everyThemePutsOnItsOwnRecord() {
+        val own = ThemeMode.entries - ThemeMode.System
+        for (light in listOf(true, false)) assertEquals(own, own.map { recordOf(it, light) })
+        assertEquals(ThemeMode.Light, recordOf(ThemeMode.System, systemLight = true))
+        assertEquals(ThemeMode.Dark, recordOf(ThemeMode.System, systemLight = false))
+    }
+
+    @Test
+    fun theVinylIsDarkInEveryTheme() {
+        for (m in ThemeMode.entries) assertTrue("$m", vinylOf(Ink.paletteOf(m)).luminance() < 0.03f)
     }
 
     @Test

@@ -134,7 +134,7 @@ private fun IconPicture(icon: ThemeMode, size: Dp) {
 }
 
 /** What an icon is made of: what lies behind (plain black without one) and the mark. */
-private fun layersOf(icon: ThemeMode): Pair<Int?, Int> = when (icon) {
+internal fun layersOf(icon: ThemeMode): Pair<Int?, Int> = when (icon) {
     ThemeMode.Dark, ThemeMode.System -> null to R.drawable.ic_launcher_foreground
     ThemeMode.Light -> R.drawable.icon_light_back to R.drawable.icon_light_mark
     ThemeMode.Forest -> R.drawable.icon_forest_back to R.drawable.icon_forest_mark

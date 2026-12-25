@@ -1,11 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ draws its own launch screen: black with the Echo mark, so the intro
-         animation in the app picks up from exactly what is already on screen. -->
+    <!-- Android 12+ draws its own launch screen: the ground of the theme with its Echo
+         mark, so the intro animation in the app picks up from exactly what is already on screen.
+         Which one is up to LaunchScreen.kt; this first one is the dark theme. -->
     <style name="Theme.Echo" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorBackground">@color/background</item>
         <item name="android:windowSplashScreenBackground">@color/background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+
+    <!-- "As the phone": Android itself picks the light or the dark one. -->
+    <style name="Theme.Echo.System">
+        <item name="android:windowSplashScreenBackground">@color/splash_system</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_system</item>
+    </style>
+    <style name="Theme.Echo.Light">
+        <item name="android:windowSplashScreenBackground">@color/splash_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_light_mark</item>
+    </style>
+    <style name="Theme.Echo.Forest">
+        <item name="android:windowSplashScreenBackground">@color/splash_forest</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_forest_mark</item>
+    </style>
+    <style name="Theme.Echo.Night">
+        <item name="android:windowSplashScreenBackground">@color/splash_night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_night_mark</item>
+    </style>
+    <style name="Theme.Echo.Aurora">
+        <item name="android:windowSplashScreenBackground">@color/splash_aurora</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_aurora_mark</item>
+    </style>
+    <style name="Theme.Echo.Ember">
+        <item name="android:windowSplashScreenBackground">@color/splash_ember</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_ember_mark</item>
+    </style>
+    <style name="Theme.Echo.Ocean">
+        <item name="android:windowSplashScreenBackground">@color/splash_ocean</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_ocean_mark</item>
+    </style>
+    <style name="Theme.Echo.Latte">
+        <item name="android:windowSplashScreenBackground">@color/splash_latte</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_latte_mark</item>
+    </style>
+    <style name="Theme.Echo.Sakura">
+        <item name="android:windowSplashScreenBackground">@color/splash_sakura</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_sakura_mark</item>
     </style>
 </resources>

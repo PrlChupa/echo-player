@@ -173,13 +173,14 @@ class EchoActivity : ComponentActivity() {
                     else SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                     enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
                 }
-                // What shows for a moment where nothing is drawn yet, like behind a turning screen:
-                // a colour theme's own ground instead of the launch screen's black.
+                // What shows for a moment where nothing is drawn yet, like behind a turning screen.
                 val palette = Ink.palette
                 LaunchedEffect(palette) {
-                    val ground = if (palette.colored) palette.background else Color.Black
-                    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(ground.toArgb()))
+                    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.background.toArgb()))
                 }
+                // The next launch opens in this theme from the first moment.
+                val theme = Ink.mode
+                LaunchedEffect(theme) { LaunchScreen.follow(this@EchoActivity, theme) }
                 AppRoot(showWaveHint = showWaveHint)
             }
         }

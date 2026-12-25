@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The grounds of the themes (Palette in Theme.kt), for the launch screen Android draws itself. -->
+    <color name="splash_light">#FFFFFFFF</color>
+    <color name="splash_forest">#FF0E1710</color>
+    <color name="splash_night">#FF0A0E24</color>
+    <color name="splash_aurora">#FF04121A</color>
+    <color name="splash_ember">#FF140B06</color>
+    <color name="splash_ocean">#FFEAF2FB</color>
+    <color name="splash_latte">#FFF5EEE2</color>
+    <color name="splash_sakura">#FFFCF0F4</color>
+
+    <color name="splash_system">@color/splash_light</color>
+    <item name="splash_system" type="drawable">@drawable/icon_light_mark</item>
+</resources>

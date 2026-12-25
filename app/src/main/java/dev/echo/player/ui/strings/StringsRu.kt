@@ -174,6 +174,10 @@ object RuStrings : Strings() {
     override val importClose = "Готово"
     // endregion import
     // region backdrop
+    override val appIcon = "Иконка приложения"
+    override val appIconAuto = "Автоматически"
+    override val appIconAutoHint = "Меняется вместе с темой"
+    override val appIconHint = "Иконка сменится, когда выйдешь из Echo. На некоторых телефонах она может переместиться на главном экране."
     override val liveBackground = "Живой фон"
     override val liveBackgroundHint = "Звёзды, светлячки, лепестки — у цветных тем. При заряде до 20% движется экономнее, замирает в режиме энергосбережения"
     override val switchOn = "Вкл"

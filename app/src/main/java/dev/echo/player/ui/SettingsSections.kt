@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.echo.player.LauncherIcon
 import dev.echo.player.Settings
 import dev.echo.player.playback.TrackFade
 import kotlin.math.PI
@@ -105,6 +106,10 @@ fun LookSettings(onBack: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
         ColorThemes(selected = Ink.mode, onSelect = { Settings.setTheme(context, it) })
+
+        SectionTitle(S.appIcon)
+        LauncherIcons(LauncherIcon.choice) { Settings.setIcon(context, it) }
+        Note(S.appIconHint)
 
         SectionTitle(S.liveBackground)
         Segmented(

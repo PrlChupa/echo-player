@@ -166,6 +166,10 @@ object ItStrings : Strings() {
     override val importClose = "Fatto"
     // endregion import
     // region backdrop
+    override val appIcon = "Icona dell’app"
+    override val appIconAuto = "Automatica"
+    override val appIconAutoHint = "Cambia con il tema"
+    override val appIconHint = "L’icona cambia quando esci da Echo. Su alcuni telefoni può spostarsi nella schermata Home."
     override val liveBackground = "Sfondo vivo"
     override val liveBackgroundHint = "Stelle, lucciole, petali: per i temi colorati. Consuma meno dal 20% di batteria, si ferma con il risparmio energetico"
     override val switchOn = "Sì"

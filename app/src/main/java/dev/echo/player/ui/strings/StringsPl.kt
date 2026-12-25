@@ -173,6 +173,10 @@ object PlStrings : Strings() {
     override val importClose = "Gotowe"
     // endregion import
     // region backdrop
+    override val appIcon = "Ikona aplikacji"
+    override val appIconAuto = "Automatycznie"
+    override val appIconAutoHint = "Zmienia się razem z motywem"
+    override val appIconHint = "Ikona zmieni się po wyjściu z Echo. Na niektórych telefonach może zmienić miejsce na ekranie głównym."
     override val liveBackground = "Żywe tło"
     override val liveBackgroundHint = "Gwiazdy, świetliki, płatki — w kolorowych motywach. Od 20% baterii oszczędniejsze, zatrzymuje się w trybie oszczędzania baterii"
     override val switchOn = "Wł."

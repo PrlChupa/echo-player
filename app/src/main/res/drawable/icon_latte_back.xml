@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon of the Latte theme, what lies behind the mark: a coffee bean over the cup. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="54" android:startY="18" android:endX="54" android:endY="90"><item android:offset="0" android:color="#FFFBF3E4" /><item android:offset="1" android:color="#FFE6CFAE" /></gradient></aapt:attr></path>
+    <path android:fillColor="#FFC79A6B" android:pathData="M0,108L0,75.15L2,75.55L4,75.88L6,76.14L8,76.31L10,76.39L12,76.38L14,76.27L16,76.07L18,75.79L20,75.44L22,75.03L24,74.57L26,74.1L28,73.62L30,73.16L32,72.73L34,72.35L36,72.04L38,71.8L40,71.65L42,71.6L44,71.64L46,71.78L48,72L50,72.31L52,72.68L54,73.1L56,73.56L58,74.04L60,74.52L62,74.97L64,75.39L66,75.75L68,76.04L70,76.25L72,76.37L74,76.4L76,76.33L78,76.17L80,75.92L82,75.59L84,75.2L86,74.77L88,74.3L90,73.82L92,73.35L94,72.9L96,72.5L98,72.16L100,71.89L102,71.7L104,71.61L106,71.61L108,71.71L108,108z" />
+    <path android:fillColor="#FF9A6238" android:pathData="M0,108L0,81.13L2,80.7L4,80.22L6,79.74L8,79.27L10,78.83L12,78.46L14,78.15L16,77.94L18,77.82L20,77.81L22,77.9L24,78.1L26,78.39L28,78.75L30,79.18L32,79.64L34,80.12L36,80.6L38,81.05L40,81.45L42,81.77L44,82.01L46,82.16L48,82.2L50,82.13L52,81.97L54,81.7L56,81.36L58,80.95L60,80.49L62,80.01L64,79.53L66,79.07L68,78.66L70,78.31L72,78.04L74,77.87L76,77.8L78,77.84L80,77.98L82,78.22L84,78.54L86,78.93L88,79.38L90,79.85L92,80.34L94,80.8L96,81.23L98,81.6L100,81.89L102,82.09L104,82.19L106,82.18L108,82.07L108,108z" />
+    <path android:fillColor="#FF5B3420" android:pathData="M0,108L0,84.6L2,84.51L4,84.51L6,84.58L8,84.73L10,84.95L12,85.24L14,85.57L16,85.94L18,86.33L20,86.73L22,87.12L24,87.49L26,87.81L28,88.09L30,88.3L32,88.44L34,88.5L36,88.48L38,88.38L40,88.21L42,87.97L44,87.67L46,87.32L48,86.95L50,86.55L52,86.15L54,85.77L56,85.41L58,85.1L60,84.84L62,84.65L64,84.54L66,84.5L68,84.54L70,84.66L72,84.85L74,85.11L76,85.43L78,85.78L80,86.17L82,86.57L84,86.96L86,87.34L88,87.68L90,87.98L92,88.22L94,88.39L96,88.48L98,88.5L100,88.43L102,88.29L104,88.08L106,87.8L108,87.47L108,108z" />
+    <path android:strokeColor="#FFB98A5E" android:strokeAlpha="0.5" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M29,38L29.69,37L30.27,36L30.62,35L30.69,34L30.47,33L29.99,32L29.34,31L28.63,30L27.99,29L27.52,28L27.31,27L27.39,26" />
+    <path android:strokeColor="#FFB98A5E" android:strokeAlpha="0.5" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M37.7,38L37.6,37L37.22,36L36.63,35L35.93,34L35.25,33L34.69,32L34.36,31L34.32,30L34.57,29L35.06,28L35.72,27L36.43,26" />
+    <path android:strokeColor="#FFB98A5E" android:strokeAlpha="0.5" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44.1,38L44.53,37L44.7,36L44.57,35L44.17,34L43.57,33L42.87,32L42.19,31L41.65,30L41.35,29L41.33,28L41.6,27L42.12,26" />
+</vector>

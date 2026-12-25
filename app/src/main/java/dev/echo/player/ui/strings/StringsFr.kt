@@ -166,6 +166,10 @@ object FrStrings : Strings() {
     override val importClose = "Terminé"
     // endregion import
     // region backdrop
+    override val appIcon = "Icône de l’application"
+    override val appIconAuto = "Automatique"
+    override val appIconAutoHint = "Change avec le thème"
+    override val appIconHint = "L’icône change quand tu quittes Echo. Sur certains téléphones, elle peut se déplacer sur l’écran d’accueil."
     override val liveBackground = "Fond vivant"
     override val liveBackgroundHint = "Étoiles, lucioles, pétales : pour les thèmes de couleur. Plus économe dès 20 % de batterie, se fige en mode économie d’énergie"
     override val switchOn = "Oui"

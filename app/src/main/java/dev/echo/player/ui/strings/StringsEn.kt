@@ -166,6 +166,10 @@ object EnStrings : Strings() {
     override val importClose = "Done"
     // endregion import
     // region backdrop
+    override val appIcon = "App icon"
+    override val appIconAuto = "Automatic"
+    override val appIconAutoHint = "Changes with the theme"
+    override val appIconHint = "The icon changes when you leave Echo. Some phones move it to a new place on the home screen."
     override val liveBackground = "Living background"
     override val liveBackgroundHint = "Stars, fireflies, petals: for the colour themes. Thriftier from 20% battery, rests in battery saver mode"
     override val switchOn = "On"

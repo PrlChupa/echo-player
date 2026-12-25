@@ -23,6 +23,7 @@ object Settings {
     fun init(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         Ink.mode = ThemeMode.of(prefs.getString("theme", null))
+        LauncherIcon.choice = LauncherIcon.load(prefs.getString("icon", null))
         Lang.current = Language.of(prefs.getString("language", null)) ?: Language.ofSystem()
         BackdropImage.path = prefs.getString("backdrop", null)
         // Until picked, on except on weak phones.
@@ -50,6 +51,12 @@ object Settings {
     fun setTheme(context: Context, mode: ThemeMode) {
         Ink.mode = mode
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("theme", mode.name).apply()
+    }
+
+    /** The icon on the home screen, null to follow the theme. The phone gets it when Echo leaves the screen. */
+    fun setIcon(context: Context, icon: ThemeMode?) {
+        LauncherIcon.choice = icon
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("icon", LauncherIcon.save(icon)).apply()
     }
 
     /** The moving scenes of the colour themes (see ui/Scenery.kt). */

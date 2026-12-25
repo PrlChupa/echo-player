@@ -132,7 +132,11 @@ import dev.echo.player.ui.rememberPlayerSheetState
 import dev.echo.player.ui.tappable
 import kotlinx.coroutines.delay
 
-class MainActivity : ComponentActivity() {
+/**
+ * The one screen of Echo. The phone opens it through one of the names in the manifest, each with an icon
+ * of its own (see LauncherIcon.kt); the first of them is still called MainActivity.
+ */
+class EchoActivity : ComponentActivity() {
     private var showWaveHint = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -210,7 +214,12 @@ class MainActivity : ComponentActivity() {
         Journal.log("экран: скрыт")
         // Off the main thread: leaving the app must stay instant.
         val library = (application as EchoApp).library
-        Thread { library.flush() }.start()
+        // The icon too: some launchers blink or close an app whose icon changes while it is open.
+        val icon = if (isChangingConfigurations) null else LauncherIcon.wanted
+        Thread {
+            library.flush()
+            if (icon != null) LauncherIcon.show(applicationContext, icon)
+        }.start()
     }
 }
 

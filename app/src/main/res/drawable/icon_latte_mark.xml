@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon of the Latte theme, the mark itself: a coffee bean over the cup, and its rings. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M45.23,46.05C52.29,49.81 43.84,65.7 36.77,61.95C29.71,58.19 38.16,42.3 45.23,46.05z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="54" android:startY="45" android:endX="54" android:endY="63"><item android:offset="0" android:color="#FF8A5430" /><item android:offset="1" android:color="#FF4A2A19" /></gradient></aapt:attr></path>
+    <path android:strokeColor="#FFF3E3CB" android:strokeWidth="1.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M45,47.75C39.52,50.38 42.48,57.62 37,60.25" />
+    <path android:strokeColor="#FF6E4025" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M50,43.27A14,14 0,0 1,50 64.73" />
+    <path android:strokeColor="#FF6E4025" android:strokeAlpha="0.72" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M56.43,35.62A24,24 0,0 1,56.43 72.38" />
+    <path android:strokeColor="#FF6E4025" android:strokeAlpha="0.45" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M62.86,27.96A34,34 0,0 1,62.86 80.04" />
+</vector>

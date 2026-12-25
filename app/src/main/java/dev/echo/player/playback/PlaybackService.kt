@@ -18,7 +18,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.echo.player.EchoApp
 import dev.echo.player.Journal
-import dev.echo.player.MainActivity
+import dev.echo.player.EchoActivity
 import dev.echo.player.Settings
 import dev.echo.player.data.WaveQueue
 import kotlinx.coroutines.CoroutineScope
@@ -155,7 +155,7 @@ class PlaybackService : MediaSessionService() {
 
         val openApp = PendingIntent.getActivity(
             this, 0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, EchoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 

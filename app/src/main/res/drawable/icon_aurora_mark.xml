@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon of the Aurora theme, the mark itself: northern lights over the mountains, and its rings. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFF0FFF9" android:pathData="M35,54a6,6 0,1 1,12 0a6,6 0,1 1,-12 0z" />
+    <path android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M50,43.27A14,14 0,0 1,50 64.73"><aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="54" android:startY="28" android:endX="54" android:endY="80"><item android:offset="0" android:color="#FF8CFFD0" /><item android:offset="0.5" android:color="#FF5CF2B0" /><item android:offset="1" android:color="#FFB39BFF" /></gradient></aapt:attr></path>
+    <path android:strokeAlpha="0.8" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M56.43,35.62A24,24 0,0 1,56.43 72.38"><aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="54" android:startY="28" android:endX="54" android:endY="80"><item android:offset="0" android:color="#FF8CFFD0" /><item android:offset="0.5" android:color="#FF5CF2B0" /><item android:offset="1" android:color="#FFB39BFF" /></gradient></aapt:attr></path>
+    <path android:strokeAlpha="0.55" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M62.86,27.96A34,34 0,0 1,62.86 80.04"><aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="54" android:startY="28" android:endX="54" android:endY="80"><item android:offset="0" android:color="#FF8CFFD0" /><item android:offset="0.5" android:color="#FF5CF2B0" /><item android:offset="1" android:color="#FFB39BFF" /></gradient></aapt:attr></path>
+</vector>

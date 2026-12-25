@@ -166,6 +166,10 @@ object JaStrings : Strings() {
     override val importClose = "完了"
     // endregion import
     // region backdrop
+    override val appIcon = "アプリアイコン"
+    override val appIconAuto = "自動"
+    override val appIconAutoHint = "テーマに合わせて変わります"
+    override val appIconHint = "アイコンは Echo を離れると変わります。機種によってはホーム画面での位置が変わることがあります。"
     override val liveBackground = "動く背景"
     override val liveBackgroundHint = "カラーテーマに星、ホタル、花びらを。電池残量20%以下で控えめになり、バッテリーセーバー中は止まります"
     override val switchOn = "オン"

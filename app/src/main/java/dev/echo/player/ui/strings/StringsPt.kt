@@ -166,6 +166,10 @@ object PtStrings : Strings() {
     override val importClose = "Concluído"
     // endregion import
     // region backdrop
+    override val appIcon = "Ícone do aplicativo"
+    override val appIconAuto = "Automático"
+    override val appIconAutoHint = "Muda com o tema"
+    override val appIconHint = "O ícone muda quando você sai do Echo. Em alguns celulares ele pode mudar de lugar na tela inicial."
     override val liveBackground = "Fundo vivo"
     override val liveBackgroundHint = "Estrelas, vaga-lumes, pétalas: nos temas de cor. Gasta menos a partir de 20% de bateria e pausa no modo de economia"
     override val switchOn = "Sim"

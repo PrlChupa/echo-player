@@ -166,6 +166,10 @@ object TrStrings : Strings() {
     override val importClose = "Tamam"
     // endregion import
     // region backdrop
+    override val appIcon = "Uygulama simgesi"
+    override val appIconAuto = "Otomatik"
+    override val appIconAutoHint = "Temayla birlikte değişir"
+    override val appIconHint = "Simge, Echo’dan çıktığında değişir. Bazı telefonlarda ana ekrandaki yeri değişebilir."
     override val liveBackground = "Canlı arka plan"
     override val liveBackgroundHint = "Yıldızlar, ateş böcekleri, yapraklar: renkli temalarda. Pil %20’ye inince daha tutumlu, pil tasarrufu modunda durur"
     override val switchOn = "Açık"

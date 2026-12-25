@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon of the Forest theme, the mark itself: a firefly over the pines, and its rings. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M26,54a15,15 0,1 1,30 0a15,15 0,1 1,-30 0z"><aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="41" android:centerY="54" android:gradientRadius="15"><item android:offset="0" android:color="#99B6F58A" /><item android:offset="1" android:color="#008AD46A" /></gradient></aapt:attr></path>
+    <path android:fillColor="#FFEFFFD6" android:pathData="M35,54a6,6 0,1 1,12 0a6,6 0,1 1,-12 0z" />
+    <path android:strokeColor="#FF9BE37A" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M50,43.27A14,14 0,0 1,50 64.73" />
+    <path android:strokeColor="#FF9BE37A" android:strokeAlpha="0.7" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M56.43,35.62A24,24 0,0 1,56.43 72.38" />
+    <path android:strokeColor="#FF9BE37A" android:strokeAlpha="0.42" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M62.86,27.96A34,34 0,0 1,62.86 80.04" />
+</vector>

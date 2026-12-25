@@ -166,6 +166,10 @@ object EsStrings : Strings() {
     override val importClose = "Listo"
     // endregion import
     // region backdrop
+    override val appIcon = "Icono de la aplicación"
+    override val appIconAuto = "Automático"
+    override val appIconAutoHint = "Cambia con el tema"
+    override val appIconHint = "El icono cambia al salir de Echo. En algunos teléfonos puede moverse de sitio en la pantalla de inicio."
     override val liveBackground = "Fondo vivo"
     override val liveBackgroundHint = "Estrellas, luciérnagas, pétalos: en los temas de color. Gasta menos desde el 20 % de batería y se detiene en el modo de ahorro"
     override val switchOn = "Sí"

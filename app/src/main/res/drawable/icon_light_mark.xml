@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon of the Light theme, the mark itself: black ink on paper, and its rings. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FF1D1D1F" android:pathData="M35,54a6,6 0,1 1,12 0a6,6 0,1 1,-12 0z" />
+    <path android:strokeColor="#FF1D1D1F" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M50,43.27A14,14 0,0 1,50 64.73" />
+    <path android:strokeColor="#FF1D1D1F" android:strokeAlpha="0.6" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M56.43,35.62A24,24 0,0 1,56.43 72.38" />
+    <path android:strokeColor="#FF1D1D1F" android:strokeAlpha="0.3" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M62.86,27.96A34,34 0,0 1,62.86 80.04" />
+</vector>

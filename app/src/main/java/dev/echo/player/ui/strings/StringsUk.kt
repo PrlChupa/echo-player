@@ -174,6 +174,10 @@ object UkStrings : Strings() {
     override val importClose = "Готово"
     // endregion import
     // region backdrop
+    override val appIcon = "Іконка застосунку"
+    override val appIconAuto = "Автоматично"
+    override val appIconAutoHint = "Змінюється разом із темою"
+    override val appIconHint = "Іконка зміниться, коли вийдеш з Echo. На деяких телефонах вона може переміститися на головному екрані."
     override val liveBackground = "Живий фон"
     override val liveBackgroundHint = "Зорі, світлячки, пелюстки — у кольорових тем. Від 20% заряду рухається ощадливіше, завмирає в режимі енергозбереження"
     override val switchOn = "Увімк"

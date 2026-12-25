@@ -166,6 +166,10 @@ object DeStrings : Strings() {
     override val importClose = "Fertig"
     // endregion import
     // region backdrop
+    override val appIcon = "App-Symbol"
+    override val appIconAuto = "Automatisch"
+    override val appIconAutoHint = "Wechselt mit dem Design"
+    override val appIconHint = "Das Symbol wechselt, sobald du Echo verlässt. Auf manchen Handys rückt es auf dem Startbildschirm an eine andere Stelle."
     override val liveBackground = "Lebendiger Hintergrund"
     override val liveBackgroundHint = "Sterne, Glühwürmchen, Blütenblätter – für die Farbthemen. Ab 20 % Akku sparsamer, ruht im Energiesparmodus"
     override val switchOn = "An"

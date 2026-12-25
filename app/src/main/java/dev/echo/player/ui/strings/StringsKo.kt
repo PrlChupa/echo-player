@@ -166,6 +166,10 @@ object KoStrings : Strings() {
     override val importClose = "완료"
     // endregion import
     // region backdrop
+    override val appIcon = "앱 아이콘"
+    override val appIconAuto = "자동"
+    override val appIconAutoHint = "테마에 따라 바뀝니다"
+    override val appIconHint = "Echo에서 나가면 아이콘이 바뀝니다. 일부 휴대폰에서는 홈 화면에서 위치가 달라질 수 있습니다."
     override val liveBackground = "움직이는 배경"
     override val liveBackgroundHint = "컬러 테마에 별, 반딧불이, 꽃잎을. 배터리 20% 이하에서는 절약하고, 절전 모드에서는 멈춥니다"
     override val switchOn = "켬"

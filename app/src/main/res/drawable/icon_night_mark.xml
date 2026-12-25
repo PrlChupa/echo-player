@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon of the Night theme, the mark itself: the moon among the stars, and its rings. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M25,54a16,16 0,1 1,32 0a16,16 0,1 1,-32 0z"><aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="41" android:centerY="54" android:gradientRadius="16"><item android:offset="0" android:color="#55AFC0FF" /><item android:offset="1" android:color="#00AFC0FF" /></gradient></aapt:attr></path>
+    <path android:fillColor="#FFFFF6DC" android:pathData="M42.2,46.3A8.3,8.3 0,1 0,46.6 58.6A6.8,6.8 0,0 1,42.2 46.3z" />
+    <path android:strokeColor="#FFC3D0FF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M50,43.27A14,14 0,0 1,50 64.73" />
+    <path android:strokeColor="#FFC3D0FF" android:strokeAlpha="0.7" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M56.43,35.62A24,24 0,0 1,56.43 72.38" />
+    <path android:strokeColor="#FFC3D0FF" android:strokeAlpha="0.42" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M62.86,27.96A34,34 0,0 1,62.86 80.04" />
+</vector>

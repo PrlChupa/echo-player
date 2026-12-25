@@ -166,6 +166,10 @@ object ZhStrings : Strings() {
     override val importClose = "完成"
     // endregion import
     // region backdrop
+    override val appIcon = "应用图标"
+    override val appIconAuto = "自动"
+    override val appIconAutoHint = "随主题变化"
+    override val appIconHint = "离开 Echo 后图标会更换。在部分手机上，它在主屏幕上的位置可能会改变。"
     override val liveBackground = "动态背景"
     override val liveBackgroundHint = "彩色主题中的星星、萤火虫和花瓣。电量降至 20% 时更省电，省电模式下暂停"
     override val switchOn = "开"

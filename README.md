@@ -16,11 +16,11 @@
 
 [Download](#download) • [How it looks](#how-it-looks) • [Features](#features) • [How it works](#how-it-works) • [Building](#building) • [Tests](#tests)
 
-[![Echo in 41 seconds](docs/promo.webp)](docs/promo.mp4?raw=true)
+[![Watch the Echo for Android film on YouTube](docs/film.jpg)](https://www.youtube.com/watch?v=B_-e1d5Qdac)
 
-**[Download the film with sound](docs/promo.mp4?raw=true)** (MP4, 41 seconds, 9 MB)
+**[Watch the film on YouTube](https://www.youtube.com/watch?v=B_-e1d5Qdac)** (1:22) • [Short version](https://www.youtube.com/shorts/7mbXPJEpm2g) • [Echo for Windows](https://www.youtube.com/watch?v=cdc_V56UAKE) • [Channel](https://www.youtube.com/@GetEchoPlayer)
 
-<sub>Music: ["Future Bass - Stellar Echo"](https://freemusicarchive.org/music/aurosonmusic/single/future-bass-stellar-echo/) by AurosonMusic, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), excerpt, edited and mixed with sound effects. The interface is redrawn from the app's code; the songs and artists are invented.</sub>
+<sub>The first film: [MP4, 41 seconds, 9 MB](docs/promo.mp4?raw=true). Music: ["Future Bass - Stellar Echo"](https://freemusicarchive.org/music/aurosonmusic/single/future-bass-stellar-echo/) by AurosonMusic, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), excerpt, edited and mixed with sound effects. The interface is redrawn from the app's code; the songs and artists are invented.</sub>
 
 </div>
 
